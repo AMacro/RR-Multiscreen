@@ -106,7 +106,7 @@ public static class DisplayUtils
     public static int DisplayCount => ActiveDisplays.Count;
     public static bool Initialised { get; private set; }
 
-    public static void InitialiseDisplays(Settings settings)
+    public static void InitialiseDisplays(ModSettings settings)
     {
         // Register for display updates
         Display.onDisplaysUpdated += OnDisplaysUpdated;
@@ -127,7 +127,7 @@ public static class DisplayUtils
         // Find the current display and monitor
         int currentDisplayIndex = displays.FindIndex(d => d.Equals(Screen.mainWindowDisplayInfo));
         var currentMonitor = GetWindowsMonitorForUnityDisplay(currentDisplayIndex);
-        Logger.LogInfo($"Current Unity display: {currentDisplayIndex}, Monitor: {currentMonitor?.FriendlyName ?? "Unknown"}");
+        Logger.Log($"Current Unity display: {currentDisplayIndex}, Monitor: {currentMonitor?.FriendlyName ?? "Unknown"}");
 
         // Find all settings for main display that are currently connected
         var connectedMainDisplaySettings = settings.Displays
@@ -167,13 +167,13 @@ public static class DisplayUtils
             if (!isCurrentDisplayTheMainOne)
             {
                 // Current display is different from main in settings - move and restart
-                Logger.LogInfo($"Current display doesn't match main display in settings. Moving to {mainDisplaySettings.Name}");
+                Logger.Log($"Current display doesn't match main display in settings. Moving to {mainDisplaySettings.Name}");
                 MoveAndRestartApplication(mainDisplaySettings, displays);
                 return;
             }
 
             // 2aii. Current display is already the main one - proceed
-            Logger.LogInfo($"Current display matches main display in settings: {mainDisplaySettings.Name}");
+            Logger.Log($"Current display matches main display in settings: {mainDisplaySettings.Name}");
         }
         else 
         {
@@ -185,20 +185,20 @@ public static class DisplayUtils
             {
                 // Current display is one of the main displays in settings - use it
                 mainDisplaySettings = settingForCurrentDisplay;
-                Logger.LogInfo($"Multiple main displays in settings. Current display is one of them - using it: {mainDisplaySettings.Name}");
+                Logger.Log($"Multiple main displays in settings. Current display is one of them - using it: {mainDisplaySettings.Name}");
 
                 // Set other main displays to Secondary
                 foreach (var otherMain in connectedMainDisplaySettings.Where(d => d != mainDisplaySettings))
                 {
                     otherMain.Mode = DisplayModes.ExtraWindows;
-                    Logger.LogInfo($"Changed '{otherMain.Name}' from Main to Secondary mode");
+                    Logger.Log($"Changed '{otherMain.Name}' from Main to Secondary mode");
                 }
             }
             else
             {
                 // Current display is not in the main displays - move to first one
                 mainDisplaySettings = connectedMainDisplaySettings[0];
-                Logger.LogInfo($"Current display is not among main displays in settings. Moving to: {mainDisplaySettings.Name}");
+                Logger.Log($"Current display is not among main displays in settings. Moving to: {mainDisplaySettings.Name}");
                 MoveAndRestartApplication(mainDisplaySettings, displays);
                 return; // Early return since we're restarting
             }
@@ -208,9 +208,9 @@ public static class DisplayUtils
         //foreach (var otherMain in connectedMainDisplaySettings.Where(d => d != mainDisplaySettings))
         //{
         //    otherMain.Mode = DisplayModes.Secondary;
-        //    Logger.LogInfo($"Changed '{otherMain.Name}' from Main to Secondary mode");
+        //    Logger.Log($"Changed '{otherMain.Name}' from Main to Secondary mode");
         //}
-
+        Logger.LogDebug($"InitialiseMain({mainDisplaySettings.Name}, {currentDisplayIndex})");
         InitialiseMain(mainDisplaySettings, currentDisplayIndex);
 
         // Find all settings for other displays that are currently connected
@@ -229,7 +229,7 @@ public static class DisplayUtils
             if (logicDisplay > 0)
                 ActivateDisplay(logicDisplay, displaySetting);
             else
-                Logger.LogInfo($"Secondary screen nominated on primary display, skipping!");
+                Logger.Log($"Secondary screen nominated on primary display, skipping!");
         }
 
         //DrawDisplayLayout();
@@ -245,7 +245,7 @@ public static class DisplayUtils
 
         ActiveDisplays.Add(dispInfo);
 
-        Logger.LogDebug($"Main Display: {logicDisplay}");
+        Logger.LogDebug($"InitialiseMain() Main Display: {logicDisplay}");
 
         if (logicDisplay != 0)
         {
@@ -265,7 +265,7 @@ public static class DisplayUtils
         // Find MODALS container
         yield return new WaitUntil(() => modalContainer = GameObject.Find(MODALS));
 
-        Logger.LogInfo("WaitForModals() Found Modals container");
+        Logger.Log("WaitForModals() Found Modals container");
 
         info.DockContainer = modalContainer;
 
@@ -275,7 +275,7 @@ public static class DisplayUtils
 
     public static void ActivateDisplay(int displayIndex, DisplaySettings settings)
     {
-        Logger.LogInfo($"Display {displayIndex} Activating...");
+        Logger.Log($"Display {displayIndex} Activating...");
 
         // Create active display info
         var newDisplay = new ActiveDisplayInfo
@@ -304,7 +304,7 @@ public static class DisplayUtils
         // Store in active display
         ActiveDisplays.Add(newDisplay);
 
-        Logger.LogInfo($"Display {displayIndex} Activated");
+        Logger.Log($"Display {displayIndex} Activated");
     }
 
     public static void MoveAndRestartApplication(DisplaySettings targetSettings, List<DisplayInfo> displays)
@@ -334,26 +334,26 @@ public static class DisplayUtils
 
     private static IEnumerator MoveDisplayAndRestart(DisplayInfo targetDisplay)
     {
-        Logger.LogInfo($"Moving game window to display: {targetDisplay.name} ({targetDisplay.width}x{targetDisplay.height})");
+        Logger.Log($"Moving game window to display: {targetDisplay.name} ({targetDisplay.width}x{targetDisplay.height})");
 
         //Switch to windowed mode (can't move windows in fullscreen)
         FullScreenMode originalMode = Screen.fullScreenMode;
 
-        Logger.LogInfo("Switching to windowed mode");
+        Logger.Log("Switching to windowed mode");
         Screen.fullScreenMode = FullScreenMode.Windowed;
 
         // Wait 1 frame to ensure mode change is applied
         yield return null;
 
         // Change resolution to match the target display
-        Logger.LogInfo($"Setting resolution to {targetDisplay.width}x{targetDisplay.height}");
+        Logger.Log($"Setting resolution to {targetDisplay.width}x{targetDisplay.height}");
         Screen.SetResolution(targetDisplay.width, targetDisplay.height, false);
 
         // Wait 1 frame to ensure mode change is applied
         yield return null;
 
         // Move the window
-        Logger.LogInfo("Moving window");
+        Logger.Log("Moving window");
         AsyncOperation moveOperation = Screen.MoveMainWindowTo(in targetDisplay, new Vector2Int(0, 0));
 
         // Wait for the move to complete
@@ -362,13 +362,13 @@ public static class DisplayUtils
             yield return null;
         }
 
-        Logger.LogInfo($"Returning to fullscreen mode: {originalMode}");
+        Logger.Log($"Returning to fullscreen mode: {originalMode}");
         Screen.fullScreenMode = originalMode;
 
         // Wait 1 frame to ensure mode change is applied
         yield return null;
 
-        Logger.LogInfo("Display move complete, preparing to restart");
+        Logger.Log("Display move complete, preparing to restart");
         yield return new WaitForSeconds(1.0f);
 
         RestartApplication();
@@ -376,13 +376,13 @@ public static class DisplayUtils
 
     public static void RestartApplication()
     {
-        Logger.LogInfo("Requesting restart via Steam");
+        Logger.Log("Requesting restart via Steam");
 
         // Launch the game via Steam protocol URI
         string steamProtocolUri = "steam://rungameid/1683150";
 
         System.Diagnostics.Process.Start(steamProtocolUri);
-        Logger.LogInfo("Exiting application for restart");
+        Logger.Log("Exiting application for restart");
         Application.Quit();
     }
 
@@ -439,7 +439,7 @@ public static class DisplayUtils
 
         if (enable)
         {
-            Logger.LogInfo("Enabling Display Focus Manager");
+            Logger.Log("Enabling Display Focus Manager");
             //Add our DisplayFocusManager to try to keep both windows active
             displayManager = new GameObject(DISPLAY_FOCUS_MANAGER);
             displayManager.AddComponent<DisplayFocusManager>();
@@ -448,7 +448,7 @@ public static class DisplayUtils
         }
         else
         {
-            Logger.LogInfo("Removing Display Focus Manager");
+            Logger.Log("Removing Display Focus Manager");
             GameObject.Destroy(displayManager);
         }
 
@@ -566,7 +566,7 @@ public static class DisplayUtils
         // Validate we have monitors to draw
         if (monitors == null || monitors.Count == 0)
         {
-            Logger.LogInfo("No monitors detected to draw layout");
+            Logger.Log("No monitors detected to draw layout");
             return;
         }
 
@@ -579,7 +579,7 @@ public static class DisplayUtils
         int maxX = monitors.Max(m => m.Bounds.Right);
         int maxY = monitors.Max(m => m.Bounds.Bottom);
 
-        Logger.LogInfo($"Monitor bounds: ({minX},{minY}) to ({maxX},{maxY})");
+        Logger.Log($"Monitor bounds: ({minX},{minY}) to ({maxX},{maxY})");
 
         // Calculate spacing for both directions
         float spacingX = (maxX - minX) * 0.02f;
@@ -598,7 +598,7 @@ public static class DisplayUtils
         float scaleY = height * 0.8f / totalHeight;
         float scale = Mathf.Min(scaleX, scaleY);
 
-        Logger.LogInfo($"Scale factor: {scale}");
+        Logger.Log($"Scale factor: {scale}");
 
         // Calculate centering offsets
         float scaledTotalWidth = totalWidth * scale;
@@ -607,7 +607,6 @@ public static class DisplayUtils
         float centerOffsetY = (height - scaledTotalHeight) * 0.5f;
 
         // Create rendering resources
-        RenderTexture source = RenderTexture.GetTemporary(width, height, 24);
         RenderTexture dest = RenderTexture.GetTemporary(width, height, 24);
         Material blitMaterial = new(Shader.Find("Unlit/Texture"))
         {
@@ -632,7 +631,7 @@ public static class DisplayUtils
             float w = (monitor.Bounds.Right - monitor.Bounds.Left) * scale;
             float h = (monitor.Bounds.Bottom - monitor.Bounds.Top) * scale;
 
-            Logger.LogInfo($"Drawing monitor at ({x},{y}) size: {w}x{h}");
+            Logger.Log($"Drawing monitor at ({x},{y}) size: {w}x{h}");
             Graphics.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture, blitMaterial);
         }
 
@@ -644,17 +643,16 @@ public static class DisplayUtils
         finalTex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
         finalTex.Apply();
 
-        File.WriteAllBytes(Path.Combine(Multiscreen.ModEntry.Path, "DisplayLayout.png"), finalTex.EncodeToPNG());
+        File.WriteAllBytes(Path.Combine(Multiscreen.ModContext.ModDirectory, "DisplayLayout.png"), finalTex.EncodeToPNG());
 
         // Cleanup
-        RenderTexture.ReleaseTemporary(source);
         RenderTexture.ReleaseTemporary(dest);
     }
 #endif
 
     private static void OnDisplaysUpdated()
     {
-        Logger.LogInfo("DisplaysUpdated");
+        Logger.Log("DisplaysUpdated");
         GetMonitorLayout(true);
         MapUnityDisplaysToWindowsDisplays();
     }
@@ -821,7 +819,7 @@ public static class DisplayUtils
                 var display = displays[i];
 
                 sb.AppendLine($"\r\nDisplay {i}: {display.name}");
-                sb.AppendLine($"\tHandle: {display.handle}");
+                sb.AppendLine($"\tHandle: {display.GetHandle()}");
                 sb.AppendLine($"\tResolution: {display.width} x {display.height}");
                 sb.AppendLine($"\tRefresh Rate: {display.refreshRate.value} Hz"); // Convert from thousandths to Hz
                 sb.AppendLine($"\tWork Area:");
@@ -883,7 +881,7 @@ public static class DisplayUtils
             bool found = false;
             while (monitorIndex < windowsMonitors.Length)
             {
-                if (unityDisplay.handle == windowsMonitors[monitorIndex].Handle)
+                if (unityDisplay.GetHandle() == windowsMonitors[monitorIndex].Handle)
                 {
                     found = true;
                     break;
@@ -900,7 +898,7 @@ public static class DisplayUtils
             }
             else
             {
-                Logger.Log($"Warning: Could not find Windows monitor with handle {unityDisplay.handle} for Unity display {unityDisplay.name} - {unityDisplay.width}x{unityDisplay.height} {unityIndex}");
+                Logger.Log($"Warning: Could not find Windows monitor with handle {unityDisplay.GetHandle()} for Unity display {unityDisplay.name} - {unityDisplay.width}x{unityDisplay.height} {unityIndex}");
             }
         }
     }

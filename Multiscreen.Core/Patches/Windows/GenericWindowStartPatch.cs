@@ -1,16 +1,15 @@
 ﻿using HarmonyLib;
 using Multiscreen.Util;
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
-using Logger = Multiscreen.Util.Logger;
 using System.Text;
-using UI.Common;
+using System;
+using UI.Windows;
 using UnityEngine;
+using Logger = Multiscreen.Util.Logger;
 
 namespace Multiscreen.Patches.Windows;
-
 
 [HarmonyPatch]
 public static class GenericWindowStartPatch
@@ -19,16 +18,16 @@ public static class GenericWindowStartPatch
     {
         try
         {
-            Logger.LogInfo("Beginning TargetMethods() in GenericWindowStartPatch");
+            Logger.Log("Beginning TargetMethods() in GenericWindowStartPatch");
 
-            var types = PatchUtils.GetWindowTypes();
+            var types = GenericWindowInstanceHelper.GetWindowTypesToPatch();
             if (types == null)
             {
-                Logger.LogInfo("GetWindowTypes() returned null");
+                Logger.Log("GetWindowTypes() returned null");
                 return [];
             }
 
-            Logger.LogInfo($"Found {types.Count()} window types to patch");
+            Logger.Log($"Found {types.Count()} window types to patch");
 
             var methods = new List<MethodBase>();
             foreach (var type in types)
@@ -41,11 +40,11 @@ public static class GenericWindowStartPatch
                 }
                 catch (Exception ex)
                 {
-                    Logger.LogInfo($"Error getting methods for type {type.Name}: {ex.Message}");
+                    Logger.Log($"Error getting methods for type {type.Name}: {ex.Message}");
                 }
             }
 
-            Logger.LogInfo($"Found {methods.Count} methods to patch");
+            Logger.Log($"Found {methods.Count} methods to patch");
             Logger.LogDebug(() =>
             {
                 StringBuilder sb = new();
@@ -62,7 +61,7 @@ public static class GenericWindowStartPatch
         }
         catch (Exception ex)
         {
-            Logger.LogInfo($"Critical error in TargetMethods: {ex.Message}\n{ex.StackTrace}");
+            Logger.Log($"Critical error in TargetMethods: {ex.Message}\n{ex.StackTrace}");
             return null;
         }
     }
