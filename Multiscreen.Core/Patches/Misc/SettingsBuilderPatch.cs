@@ -11,23 +11,7 @@ namespace Multiscreen.Patches.Misc;
 
 [HarmonyPatch(typeof(PreferencesBuilder))]
 public static class SettingsBuilderPatch
-{
-    /*
-    [HarmonyPostfix]
-    [HarmonyPatch(typeof(SettingsBuilder), nameof(SettingsBuilder.BuildTabs))]
-    private static void BuildTabs(UITabbedPanelBuilder builder)
-    {
-
-        UITabbedPanelBuilder mstab = builder.AddTab("Multiscreen", "Multiscreen", new Action<UIPanelBuilder>(BuildTabMultiScreen));
-        Multiscreen.Log($"Render Width: {mstab._tabView.GetComponentInChildren<TMP_Text>().renderedWidth} Flex Width: {mstab._tabView.GetComponentInChildren<TMP_Text>().flexibleWidth} Pref Width: {mstab._tabView.GetComponentInChildren<TMP_Text>().preferredWidth}");
-
-        Vector2 size = PreferencesWindow.Instance._window.GetContentSize();
-        size.x += 100;
-        PreferencesWindow.Instance._window.SetContentSize(size);
-
-        Multiscreen.Log($"Render Width: {mstab._tabView.GetComponentInChildren<TMP_Text>().renderedWidth} Flex Width: {mstab._tabView.GetComponentInChildren<TMP_Text>().flexibleWidth} Pref Width: {mstab._tabView.GetComponentInChildren<TMP_Text>().preferredWidth}");
-    }*/
-    
+{    
     [HarmonyPostfix]
     [HarmonyPatch(typeof(PreferencesBuilder), nameof(PreferencesBuilder.BuildTabGraphics))]
     private static void BuildTabGraphics(UIPanelBuilder builder)
@@ -53,59 +37,60 @@ public static class SettingsBuilderPatch
             }
         }
         
-        //add our custom slider
-        IConfigurableElement slider = builder.AddField("UI Scale (Second Display)", builder.AddSlider(() => Multiscreen.settings.secondDisplayScale, () => string.Format("{0}%", Mathf.Round(Multiscreen.settings.secondDisplayScale * 100f)),
-                   delegate (float f)
-                   {
-                       Multiscreen.settings.secondDisplayScale = f;
-                       Multiscreen.settings.Save();
-                       WindowUtils.UpdateScale(f);
-                   },
-                   0.2f, 2f, false));
-        slider.RectTransform.name = "Multiscreen UI Scale";
+//<<<<<<< HEAD
+        ////add our custom slider
+        //IConfigurableElement slider = builder.AddField("UI Scale (Second Display)", builder.AddSlider(() => Multiscreen.settings.secondDisplayScale, () => string.Format("{0}%", Mathf.Round(Multiscreen.settings.secondDisplayScale * 100f)),
+        //           delegate (float f)
+        //           {
+        //               Multiscreen.settings.secondDisplayScale = f;
+        //               Multiscreen.settings.Save();
+        //               WindowUtils.UpdateScale(f);
+        //           },
+        //           0.2f, 2f, false));
+        //slider.RectTransform.name = "Multiscreen UI Scale";
 
-        //Add our secondary display BG settings
-        IConfigurableElement bgSet = builder.AddField("Solid Background", builder.HStack(delegate (UIPanelBuilder builder)
-        {
-            builder.AddToggle(() => Multiscreen.settings.solidBG, isOn =>
-            {
-                Multiscreen.settings.solidBG = isOn;
-                Multiscreen.settings.Save();
-                Multiscreen.background.enabled = isOn;
-                builder.Rebuild();
-            });
+        ////Add our secondary display BG settings
+        //IConfigurableElement bgSet = builder.AddField("Solid Background", builder.HStack(delegate (UIPanelBuilder builder)
+        //{
+        //    builder.AddToggle(() => Multiscreen.settings.solidBG, isOn =>
+        //    {
+        //        Multiscreen.settings.solidBG = isOn;
+        //        Multiscreen.settings.Save();
+        //        Multiscreen.background.enabled = isOn;
+        //        builder.Rebuild();
+        //    });
 
-            builder.Spacer(2f);
-            Logger.LogDebug($"BuildTabGraphics() Colour");
-            builder.AddColorDropdown(Multiscreen.settings.bgColour, colour =>
-            {
-                UnityEngine.Color temp = Multiscreen.background.color;
-                UnityEngine.Color newCol;
-                if (ColorUtility.TryParseHtmlString(colour, out newCol))
-                {
-                    Multiscreen.settings.bgColour = colour;
-                    Multiscreen.background.color = newCol;
-                }
-                else
-                {
-                    Multiscreen.background.color = temp;
-                }
-                Multiscreen.settings.Save();
-                Logger.LogDebug(colour);
-            }
-            ).Width(60f);
-        }));
+        //    builder.Spacer(2f);
+        //    Logger.LogDebug($"BuildTabGraphics() Colour");
+        //    builder.AddColorDropdown(Multiscreen.settings.bgColour, colour =>
+        //    {
+        //        UnityEngine.Color temp = Multiscreen.background.color;
+        //        UnityEngine.Color newCol;
+        //        if (ColorUtility.TryParseHtmlString(colour, out newCol))
+        //        {
+        //            Multiscreen.settings.bgColour = colour;
+        //            Multiscreen.background.color = newCol;
+        //        }
+        //        else
+        //        {
+        //            Multiscreen.background.color = temp;
+        //        }
+        //        Multiscreen.settings.Save();
+        //        Logger.LogDebug(colour);
+        //    }
+        //    ).Width(60f);
+        //}));
 
-        Logger.LogDebug($"BuildTabGraphics() Positioning");
-        //position beneath vanilla slider
-        if (sibling != null)
-        {
-            Logger.LogDebug($"slider rect: {slider.RectTransform.name} Index: {slider.RectTransform.GetSiblingIndex()}");
-            slider.RectTransform.SetSiblingIndex(sibling.GetSiblingIndex()+1);
-            bgSet.RectTransform.SetSiblingIndex(slider.RectTransform.GetSiblingIndex() + 1);
-        }
+        //Logger.LogDebug($"BuildTabGraphics() Positioning");
+        ////position beneath vanilla slider
+        //if (sibling != null)
+        //{
+        //    Logger.LogDebug($"slider rect: {slider.RectTransform.name} Index: {slider.RectTransform.GetSiblingIndex()}");
+        //    slider.RectTransform.SetSiblingIndex(sibling.GetSiblingIndex()+1);
+        //    bgSet.RectTransform.SetSiblingIndex(slider.RectTransform.GetSiblingIndex() + 1);
+        //}
 
-        Logger.LogDebug($"BuildTabGraphics() Preferences");
+        //Logger.LogDebug($"BuildTabGraphics() Preferences");
         //expand window if using preferences in game
         //if (PreferencesWindow.Shared != null)
         //{
@@ -121,6 +106,68 @@ public static class SettingsBuilderPatch
         //{
         //    Logger.LogDebug($"BuildTabGraphics() Preferences is null");
         //}
+//=======
+        ////add our custom slider
+        //IConfigurableElement slider = builder.AddField("UI Scale (Second Display)", builder.AddSlider(() => Multiscreen.settings.secondDisplayScale, () => string.Format("{0}%", Mathf.Round(Multiscreen.settings.secondDisplayScale * 100f)),
+        //           delegate (float f)
+        //           {
+        //               Multiscreen.settings.secondDisplayScale = f;
+        //               WindowUtils.UpdateScale(f);
+        //           },
+        //           0.2f, 2f, false));
+        //slider.RectTransform.name = "Multiscreen UI Scale";
+
+        ////Add our secondary display BG settings
+        //IConfigurableElement bgSet = builder.AddField("Solid Background", builder.HStack(delegate (UIPanelBuilder builder)
+        //{
+        //    builder.AddToggle(() => Multiscreen.settings.solidBG, isOn =>
+        //    {
+        //        Multiscreen.settings.solidBG = isOn;
+        //        Multiscreen.background.enabled = isOn;
+        //        builder.Rebuild();
+        //    });
+
+        //    builder.Spacer(2f);
+
+        //    builder.AddColorDropdown(Multiscreen.settings.bgColour, colour =>
+        //    {
+        //        UnityEngine.Color temp = Multiscreen.background.color;
+        //        UnityEngine.Color newCol;
+        //        if (ColorUtility.TryParseHtmlString(colour, out newCol))
+        //        {
+        //            Multiscreen.settings.bgColour = colour;
+        //            Multiscreen.background.color = newCol;
+        //        }
+        //        else
+        //        {
+        //            Multiscreen.background.color = temp;
+        //        }
+        //        //Logger.Log(colour);
+        //    }
+        //    ).Width(60f);
+        //}));
+
+        ////position beneath vanilla slider
+        //if (sibling != null)
+        //{
+        //    Logger.LogDebug($"slider rect: {slider.RectTransform.name} Index: {slider.RectTransform.GetSiblingIndex()}");
+        //    slider.RectTransform.SetSiblingIndex(sibling.GetSiblingIndex()+1);
+        //    bgSet.RectTransform.SetSiblingIndex(slider.RectTransform.GetSiblingIndex() + 1);
+        //}
+        
+
+        ////expand window if using preferences in game
+        //if (PreferencesWindow.Instance != null)
+        //{
+
+        //    Vector2 size = PreferencesWindow.Instance._window.GetContentSize();
+        //    Logger.LogDebug($"Window Size: {size} Slider Size: {slider.RectTransform.transform.GetComponent<RectTransform>().rect.height}");
+        //    size.y += slider.RectTransform.GetComponent<LayoutElement>().minHeight;// slider.RectTransform.rect.height;
+  
+        //    PreferencesWindow.Instance._window.SetContentSize(size);
+        //    Logger.LogDebug($"Window Size: {size} Slider Size: {slider.RectTransform.parent}");
+        //}
+//>>>>>>> feature/More-screens
     }
 
     /*

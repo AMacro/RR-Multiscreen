@@ -36,23 +36,17 @@ public static class GenericWindowInstancePatch
 
     public static bool Prefix(MethodBase __originalMethod, ref object __result)
     {
-
         var windowType = __originalMethod.DeclaringType;
         Logger.LogVerbose($"Custom Instance/Shared getter called {windowType}");
 
-        GameObject undockParent = GameObject.Find(Multiscreen.UNDOCK);
-
-        if (undockParent != null)
+        foreach (var window in WindowUtils.GetAllWindows())
         {
-            foreach (Transform child in undockParent.transform)
+            var component = window.GetComponent(windowType);
+            if (component != null)
             {
-                var component = child.GetComponent(windowType);
-                if (component != null)
-                {
-                    Logger.LogVerbose($"Custom Instance/Shared getter called {windowType} Found!");
-                    __result = component;
-                    return false;
-                }
+                Logger.LogVerbose($"Custom Instance/Shared getter called {windowType} Found!");
+                __result = component;
+                return false;
             }
         }
 
@@ -64,12 +58,10 @@ public static class GenericWindowInstancePatch
 
 public static class GenericWindowInstanceHelper
 {
-
     static readonly string[] MANUAL_TYPES = { "EngineRosterPanel", "PlacerWindow" };
 
     public static IEnumerable<Type> GetWindowTypesToPatch()
     {
-
         //Manual additions due to inconsistency in game code
         //Using PatchUtils.GetAllTypesSafe() instead of raw GetTypes() to handle
         //ReflectionTypeLoadException after Unity engine updates

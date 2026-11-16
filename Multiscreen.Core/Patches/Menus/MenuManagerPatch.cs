@@ -39,13 +39,7 @@ public static class MenuManagerPatch
                 modSettings = button;
         }
 
-        if (modSettings != null)
-        {
-            modSettings.transform.SetSiblingIndex(insertindex);
-        }
-
-
-        //Multiscreen.Log($"My Index: {modSettings.transform.GetSiblingIndex()}");
+        modSettings?.transform.SetSiblingIndex(insertindex);
     }
 
     [HarmonyPrefix]

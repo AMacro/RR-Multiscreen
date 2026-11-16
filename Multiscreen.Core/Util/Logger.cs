@@ -4,10 +4,10 @@ namespace Multiscreen.Util;
 
 public enum LogLevel
 {
-    Info=0,
-    Debug=1,
-    Trace=2,
-    Verbose=3
+    Info = 0,
+    Debug = 1,
+    Trace = 2,
+    Verbose = 3
 }
 
 public static class Logger
@@ -20,7 +20,7 @@ public static class Logger
     public static void LogDebug(object msg)
     {
         if (Multiscreen.settings.DebugLogging >= LogLevel.Debug)
-            Multiscreen.ModContext.Log.Debug($"{msg}");
+            Multiscreen.ModContext.Log.Info($"{msg}");
     }
 
     public static void LogDebug(Func<object> resolver)
@@ -28,7 +28,7 @@ public static class Logger
         if (!(Multiscreen.settings.DebugLogging >= LogLevel.Debug))
             return;
 
-        Multiscreen.ModContext.Log.Debug($"{resolver?.Invoke()}");
+        Multiscreen.ModContext.Log.Info($"{resolver?.Invoke()}");
     }
 
     public static void LogTrace(object msg)
@@ -43,4 +43,3 @@ public static class Logger
             LogDebug($"[Verbose] {msg}");
     }
 }
-

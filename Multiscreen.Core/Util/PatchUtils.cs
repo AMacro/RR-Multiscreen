@@ -1,14 +1,16 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using UI.Windows;
 using UnityEngine;
 
 namespace Multiscreen.Util;
 
 public static class PatchUtils
 {
+    public static readonly string[] MANUAL_TYPES = { "EngineRosterPanel", "PlacerWindow" };
     /// <summary>
     /// Safely gets types from an assembly, handling ReflectionTypeLoadException
     /// that occurs when some types reference missing dependencies (common after
