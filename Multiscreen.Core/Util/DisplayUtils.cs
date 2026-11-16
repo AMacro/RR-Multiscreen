@@ -1,14 +1,15 @@
-﻿using System;
+﻿using Game;
+using Multiscreen.Settings;
 using System.Collections.Generic;
 using System.Collections;
-using System.Linq;
-using UnityEngine;
-using UnityEngine.UI;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
-using Game;
 using System.Text;
-using static Multiscreen.DisplaySettings;
+using System;
+using UnityEngine.UI;
+using UnityEngine;
+using static Multiscreen.Settings.DisplaySettings;
 
 namespace Multiscreen.Util;
 
@@ -28,7 +29,7 @@ public class MonitorInfo
     public string Name { get; set; }            // This is the device name (e.g. \\.\DISPLAY1)
     public string FriendlyName { get; set; }    // User-friendly display name
     public string DeviceID { get; set; }        // Hardware identifier from EnumDisplayDevices
-    public ulong Handle { get; set; }          // Handle to the display device (common across Windows and Unity)
+    public ulong Handle { get; set; }           // Handle to the display device (common across Windows and Unity)
     public bool IsPrimary { get; set; }         // Is system primary monitor
     public RECT Bounds { get; set; }            // Bounds of the display in screen coordinates, can be negative when arranged left or above the system primary monitor
     public RECT NormalisedBounds { get; set; }  // Bounds of the display in screen coordinates, normalised so all values are positive
@@ -502,7 +503,8 @@ public static class DisplayUtils
             return null;
 
         var displayInfo = ActiveDisplays[displayIndex];
-        Logger.Log($"GetDisplaySettings({displayIndex}) got displayInfo");
+        Logger.Log($"GetDisplaySettings({displayIndex}) got displayInfo: {displayInfo != null}");
+        Logger.Log($"GetDisplaySettings({displayIndex}) deviceId: {displayInfo?.Settings?.DeviceId}, mode:{displayInfo?.Settings?.Mode}");
         // Ensure display info exists
         if (displayInfo == null)
         {
