@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Multiscreen.Patches.Windows;
 using Multiscreen.Util;
 using Railroader.Modding;
 using System;
@@ -54,6 +55,7 @@ public sealed class Multiscreen : IModEntryPoint
             Logger.Log("Patching...");
             harmony = new Harmony(ModContext.ModIdentifier);
             harmony.PatchAll();
+            CarInspectorPatch.Apply(harmony);
             Logger.Log("Patched");
 
             //Write screen data to log
