@@ -151,10 +151,9 @@ public class DisplayFocusManager : MonoBehaviour
 
             if (IsWindowTopMostOnDisplay(windowHandle))
             {
-                bool activated = SetForegroundWindow(windowHandle);
-                Logger.LogDebug($"GetFocus() SetForegroundWindow returned {activated} for display {lastScreen}, handle: {windowHandle}");
-            }
-            else
+                Logger.LogDebug($"GetFocus() Setting focus to window handle: {windowHandle} for display {lastScreen}");
+                SetForegroundWindow(windowHandle);
+            }else
             {
                 Logger.LogDebug($"GetFocus() Skipping focus");
             }
@@ -171,28 +170,41 @@ public class DisplayFocusManager : MonoBehaviour
         }
 
         IntPtr monitor = MonitorFromWindow(windowHandle, MONITOR_DEFAULTTONEAREST);
+        Logger.LogDebug($"IsWindowTopMostOnDisplay() MonitorFromWindow({windowHandle}): {monitor}, for display {lastScreen}");
+        Logger.LogDebug($"IsWindowTopMostOnDisplay() Target window rect: {windowHandle}: {{({windowRect.Left},{windowRect.Top}),({windowRect.Right},{windowRect.Bottom})}}");
 
         // Only windows above the target can cover it. The foreground window may be on another display.
         for (IntPtr currentWindow = GetWindow(windowHandle, GW_HWNDPREV);
              currentWindow != IntPtr.Zero;
              currentWindow = GetWindow(currentWindow, GW_HWNDPREV))
         {
-            if (!IsWindowVisible(currentWindow) || IsIconic(currentWindow) ||
-                MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST) != monitor ||
-                !GetWindowRect(currentWindow, out RECT currentRect) || !RectsOverlap(windowRect, currentRect))
-                continue;
-
             Logger.LogDebug(() =>
             {
-                var windowClass = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
-                GetClassName(currentWindow, windowClass, MAX_WINDOW_TITLE_LENGTH);
-                return $"IsWindowTopMostOnDisplay() Overlap above display {lastScreen}: {windowClass} " +
-                       $"({currentRect.Left},{currentRect.Top}) to ({currentRect.Right},{currentRect.Bottom})";
+                StringBuilder title = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
+                GetWindowText(currentWindow, title, MAX_WINDOW_TITLE_LENGTH);
+
+                StringBuilder strClass = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
+                GetClassName(currentWindow, strClass, MAX_WINDOW_TITLE_LENGTH);
+
+                GetWindowThreadProcessId(currentWindow, out uint windowPID);
+
+                return $"IsWindowTopMostOnDisplay() Checking window: {currentWindow}, Title: \"{title}\", Class: \"{strClass}\", Monitor: {MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST)}, Target Monitor: {monitor}, windowPid: {windowPID}";
             });
-            return false;
+
+            if (!IsWindowVisible(currentWindow) || IsIconic(currentWindow) ||
+                MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST) != monitor ||
+                !GetWindowRect(currentWindow, out RECT currentRect))
+                continue;
+
+            Logger.LogDebug($"IsWindowTopMostOnDisplay() On same monitor - Window: {currentWindow}, Rect: {{({currentRect.Left},{currentRect.Top}),({currentRect.Right},{currentRect.Bottom})}}");
+            if (RectsOverlap(windowRect, currentRect))
+            {
+                Logger.LogDebug($"IsWindowTopMostOnDisplay() Found overlapping window above target");
+                return false;
+            }
         }
 
-        Logger.LogDebug($"IsWindowTopMostOnDisplay() No overlapping windows above display {lastScreen}");
+        Logger.LogDebug($"IsWindowTopMostOnDisplay() Reached end of window list");
         return true;
     }
 
