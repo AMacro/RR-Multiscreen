@@ -56,6 +56,10 @@ public class DisplayFocusManager : MonoBehaviour
         public int Bottom;
     }
 
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out uint value, int valueSize);
+
+    private const int DWMWA_CLOAKED = 14;
     private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
     // GetWindow() constants
@@ -179,7 +183,8 @@ public class DisplayFocusManager : MonoBehaviour
         {
             if (!IsWindowVisible(currentWindow) || IsIconic(currentWindow) ||
                 MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST) != monitor ||
-                !GetWindowRect(currentWindow, out RECT currentRect) || !RectsOverlap(windowRect, currentRect))
+                !GetWindowRect(currentWindow, out RECT currentRect) || !RectsOverlap(windowRect, currentRect) ||
+                IsWindowCloaked(currentWindow))
                 continue;
 
             Logger.LogDebug(() =>
@@ -194,6 +199,12 @@ public class DisplayFocusManager : MonoBehaviour
 
         Logger.LogDebug($"IsWindowTopMostOnDisplay() No overlapping windows above display {lastScreen}");
         return true;
+    }
+
+    private static bool IsWindowCloaked(IntPtr window)
+    {
+        return DwmGetWindowAttribute(window, DWMWA_CLOAKED, out uint cloaked, sizeof(uint)) == 0 &&
+               cloaked != 0;
     }
 
     private static bool RectsOverlap(RECT first, RECT second)
