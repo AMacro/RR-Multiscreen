@@ -14,10 +14,8 @@ public class DisplayFocusManager : MonoBehaviour
 
     #region Windows API
 
-    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
     [DllImport("user32.dll")]
-    private static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+    private static extern IntPtr GetActiveWindow();
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")]
@@ -26,9 +24,8 @@ public class DisplayFocusManager : MonoBehaviour
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint message, UIntPtr wParam,
-        StringBuilder text, uint flags, uint timeout, out UIntPtr result);
+    [DllImport("user32.dll")]
+    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
 
 
     [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
@@ -59,19 +56,13 @@ public class DisplayFocusManager : MonoBehaviour
         public int Bottom;
     }
 
-    [DllImport("dwmapi.dll")]
-    private static extern int DwmGetWindowAttribute(IntPtr hWnd, int attribute, out uint value, int valueSize);
-
-    private const int DWMWA_CLOAKED = 14;
     private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
     // GetWindow() constants
+    private const uint GW_HWNDNEXT = 2;
     private const uint GW_HWNDPREV = 3;
 
-    private const uint WM_GETTEXT = 0x000D;
-    private const uint SMTO_BLOCK = 0x0001;
-    private const uint SMTO_ABORTIFHUNG = 0x0002;
-    private const uint WINDOW_TITLE_TIMEOUT_MS = 100;
+    //GetWindowText() constants
     private const int MAX_WINDOW_TITLE_LENGTH = 256;
     #endregion
 
@@ -128,21 +119,26 @@ public class DisplayFocusManager : MonoBehaviour
         List<Tuple<IntPtr, string>> processWindows = new List<Tuple<IntPtr, string>>();
         uint currentPID = GetCurrentProcessId();
 
-        EnumWindows((windowHandle, lParam) =>
+        IntPtr shellWindow = GetActiveWindow();
+        IntPtr windowHandle = shellWindow;
+
+        while (windowHandle != IntPtr.Zero)
         {
-            GetWindowThreadProcessId(windowHandle, out uint windowPID);
+            uint windowPID;
+            GetWindowThreadProcessId(windowHandle, out windowPID);
 
             if (windowPID == currentPID)
             {
-                var title = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
-                IntPtr read = SendMessageTimeout(windowHandle, WM_GETTEXT, (UIntPtr)title.Capacity,
-                    title, SMTO_BLOCK | SMTO_ABORTIFHUNG, WINDOW_TITLE_TIMEOUT_MS, out _);
-                if (read != IntPtr.Zero)
-                    processWindows.Add(Tuple.Create(windowHandle, title.ToString()));
+                StringBuilder title = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
+                GetWindowText(windowHandle, title, MAX_WINDOW_TITLE_LENGTH);
+
+                Tuple<IntPtr, string> newWin = new (windowHandle, title.ToString());
+
+                processWindows.Add(newWin);
             }
 
-            return true;
-        }, IntPtr.Zero);
+            windowHandle = GetWindow(windowHandle, GW_HWNDNEXT);
+        }
 
         return processWindows;
     }
@@ -183,8 +179,7 @@ public class DisplayFocusManager : MonoBehaviour
         {
             if (!IsWindowVisible(currentWindow) || IsIconic(currentWindow) ||
                 MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST) != monitor ||
-                !GetWindowRect(currentWindow, out RECT currentRect) || !RectsOverlap(windowRect, currentRect) ||
-                IsWindowCloaked(currentWindow))
+                !GetWindowRect(currentWindow, out RECT currentRect) || !RectsOverlap(windowRect, currentRect))
                 continue;
 
             Logger.LogDebug(() =>
@@ -199,12 +194,6 @@ public class DisplayFocusManager : MonoBehaviour
 
         Logger.LogDebug($"IsWindowTopMostOnDisplay() No overlapping windows above display {lastScreen}");
         return true;
-    }
-
-    private static bool IsWindowCloaked(IntPtr window)
-    {
-        return DwmGetWindowAttribute(window, DWMWA_CLOAKED, out uint cloaked, sizeof(uint)) == 0 &&
-               cloaked != 0;
     }
 
     private static bool RectsOverlap(RECT first, RECT second)
