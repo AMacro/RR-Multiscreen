@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Multiscreen.Patches.Misc;
 using Multiscreen.Util;
 using Railroader.Modding;
 using System;
@@ -13,6 +14,8 @@ public sealed class Multiscreen : IModEntryPoint
 {
     public static IModContext ModContext;
     public static Settings settings;
+    public static Harmony harmony = null;
+
     public static int gameDisplay = 0;
     public static int secondDisplay = 1;
     public static int targetDisplay = 0;
@@ -40,8 +43,6 @@ public sealed class Multiscreen : IModEntryPoint
 
         settings = Settings.Load(ModContext.ModDirectory);
 
-        Harmony harmony = null;
-
         try
         {
             Logger.Log($"Game Version: {Application.version}");
@@ -55,6 +56,12 @@ public sealed class Multiscreen : IModEntryPoint
             harmony = new Harmony(ModContext.ModIdentifier);
             harmony.PatchAll();
             Logger.Log("Patched");
+
+            AppDomain.CurrentDomain.AssemblyLoad += (sender, args) =>
+            {
+                Logger.LogDebug($"Assembly loaded: {args.LoadedAssembly.FullName}");
+                WindowManagerGetWindow_Patch.PatchIfRequiered(args.LoadedAssembly);
+            };
 
             //Write screen data to log
             Logger.Log($"Display Count: {Display.displays.Length}");
