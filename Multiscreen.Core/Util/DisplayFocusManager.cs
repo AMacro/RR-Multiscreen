@@ -17,7 +17,9 @@ public class DisplayFocusManager : MonoBehaviour
     [DllImport("user32.dll")]
     private static extern IntPtr GetActiveWindow();
     [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hWnd);
 
     [DllImport("user32.dll")]
     private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
@@ -57,8 +59,8 @@ public class DisplayFocusManager : MonoBehaviour
     private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
 
     // GetWindow() constants
-    private const uint GW_HWNDNEXT = 3;
-    private const uint GW_HWNDPREV = 2;
+    private const uint GW_HWNDNEXT = 2;
+    private const uint GW_HWNDPREV = 3;
 
     //GetWindowText() constants
     private const int MAX_WINDOW_TITLE_LENGTH = 256;
@@ -135,7 +137,7 @@ public class DisplayFocusManager : MonoBehaviour
                 processWindows.Add(newWin);
             }
 
-            windowHandle = GetWindow(windowHandle, GW_HWNDPREV);
+            windowHandle = GetWindow(windowHandle, GW_HWNDNEXT);
         }
 
         return processWindows;
@@ -160,76 +162,55 @@ public class DisplayFocusManager : MonoBehaviour
 
     private bool IsWindowTopMostOnDisplay(IntPtr windowHandle)
     {
-        // Get the monitor for our window
+        if (!GetWindowRect(windowHandle, out RECT windowRect) ||
+            windowRect.Left >= windowRect.Right || windowRect.Top >= windowRect.Bottom)
+        {
+            Logger.LogDebug($"IsWindowTopMostOnDisplay() Could not read a valid target rectangle for display {lastScreen}");
+            return false;
+        }
+
         IntPtr monitor = MonitorFromWindow(windowHandle, MONITOR_DEFAULTTONEAREST);
         Logger.LogDebug($"IsWindowTopMostOnDisplay() MonitorFromWindow({windowHandle}): {monitor}, for display {lastScreen}");
-
-        // Get our window's rectangle
-        RECT windowRect;
-        GetWindowRect(windowHandle, out windowRect);
         Logger.LogDebug($"IsWindowTopMostOnDisplay() Target window rect: {windowHandle}: {{({windowRect.Left},{windowRect.Top}),({windowRect.Right},{windowRect.Bottom})}}");
 
-        // Start from the foreground window and walk down the Z-order
-        IntPtr currentWindow = GetForegroundWindow();
-        
-        Logger.LogDebug(()=> 
+        // Only windows above the target can cover it. The foreground window may be on another display.
+        for (IntPtr currentWindow = GetWindow(windowHandle, GW_HWNDPREV);
+             currentWindow != IntPtr.Zero;
+             currentWindow = GetWindow(currentWindow, GW_HWNDPREV))
+        {
+            Logger.LogDebug(() =>
             {
-                StringBuilder fgTitle = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
-                GetWindowText(currentWindow, fgTitle, MAX_WINDOW_TITLE_LENGTH);
+                StringBuilder title = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
+                GetWindowText(currentWindow, title, MAX_WINDOW_TITLE_LENGTH);
 
-                return $"IsWindowTopMostOnDisplay() Starting at ForegroundWindow: {currentWindow}, Title: \"{fgTitle}\"";
-        
+                StringBuilder strClass = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
+                GetClassName(currentWindow, strClass, MAX_WINDOW_TITLE_LENGTH);
+
+                GetWindowThreadProcessId(currentWindow, out uint windowPID);
+
+                return $"IsWindowTopMostOnDisplay() Checking window: {currentWindow}, Title: \"{title}\", Class: \"{strClass}\", Monitor: {MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST)}, Target Monitor: {monitor}, windowPid: {windowPID}";
             });
 
-        while (currentWindow != IntPtr.Zero)
-        {
+            if (!IsWindowVisible(currentWindow) || IsIconic(currentWindow) ||
+                MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST) != monitor ||
+                !GetWindowRect(currentWindow, out RECT currentRect))
+                continue;
 
-            Logger.LogDebug(() =>
-                {
-                    StringBuilder title = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
-                    GetWindowText(currentWindow, title, MAX_WINDOW_TITLE_LENGTH);
-
-                    StringBuilder strClass = new StringBuilder(MAX_WINDOW_TITLE_LENGTH);
-                    GetClassName(currentWindow, strClass, MAX_WINDOW_TITLE_LENGTH);
-
-                    GetWindowThreadProcessId(currentWindow, out uint windowPID);
-
-                    return $"IsWindowTopMostOnDisplay() Checking window: {currentWindow}, Title: \"{title}\", Class: \"{strClass}\", Monitor: {MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST)}, Target Monitor: {monitor}, windowPid: {windowPID}";
-
-                }); 
-
-            if (MonitorFromWindow(currentWindow, MONITOR_DEFAULTTONEAREST) == monitor)
+            Logger.LogDebug($"IsWindowTopMostOnDisplay() On same monitor - Window: {currentWindow}, Rect: {{({currentRect.Left},{currentRect.Top}),({currentRect.Right},{currentRect.Bottom})}}");
+            if (RectsOverlap(windowRect, currentRect))
             {
-
-                if (currentWindow == windowHandle)
-                {
-                    Logger.LogDebug($"IsWindowTopMostOnDisplay() Found our window - nothing above it");
-                    return true;
-                }
-
-                RECT currentRect;
-                GetWindowRect(currentWindow, out currentRect);
-                Logger.LogDebug($"IsWindowTopMostOnDisplay() On same monitor - Window: {currentWindow}, Rect: {{({currentRect.Left},{currentRect.Top}),({currentRect.Right},{currentRect.Bottom})}}");
-
-                if (RectsOverlap(windowRect, currentRect) && !(currentRect.Left == currentRect.Right && currentRect.Top == currentRect.Bottom))
-                {
-                    Logger.LogDebug($"IsWindowTopMostOnDisplay() Found overlapping window above target");
-                    return false;
-                }
+                Logger.LogDebug($"IsWindowTopMostOnDisplay() Found overlapping window above target");
+                return false;
             }
-
-            currentWindow = GetWindow(currentWindow, GW_HWNDNEXT);
         }
 
         Logger.LogDebug($"IsWindowTopMostOnDisplay() Reached end of window list");
         return true;
     }
 
-    private bool RectsOverlap(RECT r1, RECT r2)
+    private static bool RectsOverlap(RECT first, RECT second)
     {
-        return !(r2.Left > r1.Right ||
-                 r2.Right < r1.Left ||
-                 r2.Top > r1.Bottom ||
-                 r2.Bottom < r1.Top);
+        return Math.Max(first.Left, second.Left) < Math.Min(first.Right, second.Right) &&
+               Math.Max(first.Top, second.Top) < Math.Min(first.Bottom, second.Bottom);
     }
 }
