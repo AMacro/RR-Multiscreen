@@ -20,7 +20,7 @@ public static class Logger
     public static void LogDebug(object msg)
     {
         if (Multiscreen.settings.DebugLogging >= LogLevel.Debug)
-            Multiscreen.ModContext.Log.Debug($"{msg}");
+            Multiscreen.ModContext.Log.Warning($"{msg}");
     }
 
     public static void LogDebug(Func<object> resolver)
@@ -28,7 +28,7 @@ public static class Logger
         if (!(Multiscreen.settings.DebugLogging >= LogLevel.Debug))
             return;
 
-        Multiscreen.ModContext.Log.Debug($"{resolver?.Invoke()}");
+        Multiscreen.ModContext.Log.Warning($"{resolver?.Invoke()}");
     }
 
     public static void LogTrace(object msg)

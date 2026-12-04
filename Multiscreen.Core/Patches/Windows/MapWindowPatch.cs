@@ -25,7 +25,6 @@ public static class MapWindowPatch
     private static void OnZoom(MapWindow __instance, float delta, Vector2 viewportNormalizedPoint)
     {
         Logger.LogVerbose($"MapWindow.OnZoom({delta}, {viewportNormalizedPoint})");
-
     }
     
 }
