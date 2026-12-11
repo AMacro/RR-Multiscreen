@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Multiscreen.Patches.Misc;
 using Multiscreen.Settings;
 using Multiscreen.Util;
 using Railroader.Modding;
@@ -14,7 +15,10 @@ namespace Multiscreen;
 public sealed class Multiscreen : IModEntryPoint
 {
     public static IModContext ModContext;
+
     public static ModSettings settings;
+    public static Harmony harmony = null;
+
     public static bool userPrefFullScr;
 
     public static CoroutineRunner CoroutineRunner;
@@ -33,8 +37,6 @@ public sealed class Multiscreen : IModEntryPoint
         ModContext = context;
 
         settings = ModSettings.Load(ModContext.ModDirectory);
-
-        Harmony harmony = null;
 
         try
         {
@@ -62,6 +64,12 @@ public sealed class Multiscreen : IModEntryPoint
             Logger.Log("Patched");
 
             LogDisplayInfo();
+
+            AppDomain.CurrentDomain.AssemblyLoad += (sender, args) =>
+            {
+                Logger.LogDebug($"Assembly loaded: {args.LoadedAssembly.FullName}");
+                WindowManagerGetWindow_Patch.PatchIfRequiered(args.LoadedAssembly);
+            };
 
             if (Display.displays.Length <= 1)
             {

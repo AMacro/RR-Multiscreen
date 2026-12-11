@@ -7,6 +7,7 @@ using TMPro;
 using UI.Builder;
 using UI.Windows;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Multiscreen.Util;
 public static class WindowUtils
@@ -32,6 +33,7 @@ public static class WindowUtils
 
         if (!DisplayUtils.Initialised)
         {
+
             Logger.LogDebug($"SetDisplay: Displays not initialized yet, queueing {window?.name} for display {displayIndex}");
             pendingWindowMoves.Enqueue((window, displayIndex));
             return;
@@ -49,13 +51,6 @@ public static class WindowUtils
             Logger.Log($"SetDisplay({targetWindow?.name}, {displayIndex}) Unable to find display container");
             return;
         }
-
-        // Get display settings for scaling
-        var displaySettings = DisplayUtils.GetDisplaySettings(displayIndex);
-        var scale = displaySettings.Scale;
-
-        //update scaling for new display
-        targetWindow.transform.SetLossyScale(scale);
 
         Logger.LogDebug($"SetDisplay({targetWindow?.name}, {displayIndex}) New parent: {displayContainer.name}");
         targetWindow.transform.SetParent(displayContainer.transform);
@@ -75,19 +70,9 @@ public static class WindowUtils
 
         CleanupDestroyedWindows();
 
-        foreach (var windowEntry in WindowDisplayMap.Where(w => w.Value == display))
-        {
-            var window = windowEntry.Key;
-            window?.transform.SetLossyScale(scale);
-        }
+        DisplayUtils.GetDisplayContainerFromIndex(display).GetComponent<CanvasScaler>().scaleFactor = scale;
     }
 
-    public static void SetLossyScale(this Transform targetTransform, float lossyScale)
-    {
-        targetTransform.localScale = new Vector3(targetTransform.localScale.x * (lossyScale / targetTransform.lossyScale.x),
-                                                 targetTransform.localScale.y * (lossyScale / targetTransform.lossyScale.y),
-                                                 targetTransform.localScale.z * (lossyScale / targetTransform.lossyScale.z));
-    }
 
     public static int GetDisplayForWindow(this Window window)
     {
