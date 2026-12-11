@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Multiscreen.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,9 +24,8 @@ public static class WindowManagerGetWindow_Patch
         .FirstOrDefault(m => m.Name == nameof(WindowManager.GetWindow) && m.IsGenericMethodDefinition);
     private static readonly MethodInfo BuilderBaseGenericDef = typeof(BuilderWindowBase<>).GetProperty("Shared", BindingFlags.Public | BindingFlags.Static)?.GetGetMethod();
 
-    private static GameObject undockParent;
 
-    private static HashSet<Assembly> patchedAssemblies = new();
+    private static readonly HashSet<Assembly> patchedAssemblies = new();
 
     public static IEnumerable<MethodBase> TargetMethods()
     {
@@ -228,17 +228,11 @@ public static class WindowManagerGetWindow_Patch
     {
         Logger.LogVerbose($"GetWindowDockedOrUndocked<{typeof(T)}>()");
 
-        if (undockParent == null)
-            undockParent = GameObject.Find(Multiscreen.UNDOCK);
-
-        if (undockParent != null)
+        foreach (Window child in WindowUtils.GetAllWindows())
         {
-            foreach (Transform child in undockParent.transform)
-            {
-                var component = child.GetComponent<T>();
-                if (component != null)
-                    return component;
-            }
+            var component = child.GetComponent<T>();
+            if (component != null)
+                return component;
         }
 
         Logger.LogVerbose($"GetWindowDockedOrUndocked<{typeof(T)}>() Not found, passing to WindowManager!");
