@@ -1,5 +1,6 @@
 ﻿using Game.Settings;
 using HarmonyLib;
+using Multiscreen.Util;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,9 +58,11 @@ public static class UIToolTipControllerPatch
         if (UITooltipController.Shared == null || UITooltipController.Shared.canvas == null)
             return rel;
 
+        var settings = DisplayUtils.GetDisplaySettings(displayIndex);
+
         //Logger.LogDebug(() => $"SetScreenForTooltip() Setting targetDisplay to {displayIndex}");
         UITooltipController.Shared.canvas.targetDisplay = displayIndex;
-        UITooltipController.Shared.canvas.scaleFactor = displayIndex == 0 ? CanvasSettingsApplicator.EffectiveCanvasScale : Multiscreen.settings.secondDisplayScale;
+        UITooltipController.Shared.canvas.scaleFactor = displayIndex == 0 ? CanvasSettingsApplicator.EffectiveCanvasScale : settings.Scale;
 
         return rel;
     }
