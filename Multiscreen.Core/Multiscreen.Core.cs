@@ -212,8 +212,10 @@ public sealed class Multiscreen : IModEntryPoint
             background.color = UnityEngine.Color.black;
         }
 
-        myGO.AddComponent<CanvasScaler>();
+        var scaler = myGO.AddComponent<CanvasScaler>();
         myGO.AddComponent<GraphicRaycaster>();
+
+        scaler.scaleFactor = settings.secondDisplayScale;
 
         myGO.SetActive(true);
 

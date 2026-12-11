@@ -1,5 +1,6 @@
 ﻿using UI.Windows;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Multiscreen.Util;
 public static class WindowUtils
@@ -25,20 +26,16 @@ public static class WindowUtils
         if (secondary == true && undockParent != null)
         {
             newParent = undockParent;
-            targetWindow.transform.SetLossyScale(new Vector3(Multiscreen.settings.secondDisplayScale, Multiscreen.settings.secondDisplayScale, Multiscreen.settings.secondDisplayScale));
         }
         else
         {
             newParent = modalParent;
-            targetWindow.transform.SetLossyScale(modalParent.transform.lossyScale);
         }
 
         if (newParent != null)
         {
             Logger.LogDebug($"SetDisplay({targetWindow?.name}, {secondary}) New parent: {newParent.name}");
             targetWindow.transform.SetParent(newParent.transform);
-            //Window win = targetWindow.GetComponentInChildren<Window>();
-            //win.ShowWindow();
         }
     }
 
@@ -66,20 +63,6 @@ public static class WindowUtils
         if (undockParent == null)
             return;
 
-        for (int i = 0; i < undockParent.transform.childCount; i++)
-        {
-            Window window = undockParent.transform.GetChild(i).GetComponent<Window>();
-            if (window != null && window.IsShown)
-            {
-                window.transform.SetLossyScale(new Vector3(scale, scale, scale));
-            }
-        }
-    }
-
-    public static void SetLossyScale(this Transform targetTransform, Vector3 lossyScale)
-    {
-        targetTransform.localScale = new Vector3(targetTransform.localScale.x * (lossyScale.x / targetTransform.lossyScale.x),
-                                                 targetTransform.localScale.y * (lossyScale.y / targetTransform.lossyScale.y),
-                                                 targetTransform.localScale.z * (lossyScale.z / targetTransform.lossyScale.z));
+        undockParent.GetComponent<CanvasScaler>().scaleFactor = scale;
     }
 }
