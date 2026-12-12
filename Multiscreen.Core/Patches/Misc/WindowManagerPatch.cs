@@ -1,4 +1,5 @@
 ﻿using HarmonyLib;
+using Multiscreen.Displays;
 using Multiscreen.Util;
 using System.Linq;
 using UI.Windows;
@@ -31,12 +32,14 @@ public static class WindowManager_Patch
             return true;
 
         // Get display container
-        var displayContainer = DisplayUtils.GetDisplayContainerFromIndex(displayIndex);
-        if (displayContainer == null)
+        var display = GameDisplayManager.GetByUnityDisplay(displayIndex);
+        if (display == null || display.IsMainDisplay)
             return true;
 
+        int gameDisplayIndex = GameDisplayManager.GetGameDisplayIndex(display);
+
         // Get all visible windows for the container sorted by Z-order (top to bottom)
-        var windows = WindowUtils.GetWindowsOnDisplay(displayIndex)
+        var windows = WindowUtils.GetWindowsOnDisplay(gameDisplayIndex)
             .Select(x => x.window)
             .Where(w => w != null && w.IsShown)
             .OrderByDescending(w => w.transform.GetSiblingIndex());
@@ -73,7 +76,7 @@ public static class WindowManager_Patch
     private static bool GetWindowByIdentifier(WindowManager __instance, ref object __result, string identifier)
     {
         var allWindows = WindowUtils.GetAllWindows();
-        
+
         foreach (Window window in allWindows)
         {
             if (window != null)

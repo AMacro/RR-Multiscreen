@@ -1,70 +1,44 @@
 ﻿using System.Collections.Generic;
 using System.Collections;
-using System.Runtime.InteropServices;
 using System.Text;
 using System;
 using UnityEngine;
+using Logger = Multiscreen.Util.Logger;
+using static Multiscreen.Displays.NativeMethods;
 
-namespace Multiscreen.Util;
+namespace Multiscreen.Displays;
 
 public class DisplayFocusManager : MonoBehaviour
 {
+    private const string DISPLAY_FOCUS_MANAGER = "DisplayFocusManager";
+    private static DisplayFocusManager _instance = null;
+
+    internal static DisplayFocusManager Instance {
+        get {
+            if (_instance == null)
+            {
+                GameObject go = new(DISPLAY_FOCUS_MANAGER);
+                _instance = go.AddComponent<DisplayFocusManager>();
+                DontDestroyOnLoad(go);
+            }
+            return _instance;
+        }
+    }
+
+    internal static bool IsEnabled => _instance != null && _instance.enabled;
+
     private int lastScreen;
     private readonly Dictionary<int, IntPtr> displayToWindow = [];
 
-    #region Windows API
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetActiveWindow();
-    [DllImport("user32.dll")]
-    private static extern bool IsWindowVisible(IntPtr hWnd);
-    [DllImport("user32.dll")]
-    private static extern bool IsIconic(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
-
-    [DllImport("user32.dll")]
-    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
-
-
-    [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Auto)]
-    static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
-
-    [DllImport("kernel32.dll")]
-    private static extern uint GetCurrentProcessId();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint dwFlags);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetForegroundWindow(IntPtr hWnd);
-
-    // GetWindowRect() structure
-    [StructLayout(LayoutKind.Sequential)]
-    public struct RECT
+    protected void Awake()
     {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
+        if (_instance != null && _instance != this)
+        {
+            Logger.LogDebug($"DisplayFocusManager.Awake() Destroying duplicate instance");
+            Destroy(this.gameObject);
+            return;
+        }
     }
-
-    private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
-
-    // GetWindow() constants
-    private const uint GW_HWNDNEXT = 2;
-    private const uint GW_HWNDPREV = 3;
-
-    //GetWindowText() constants
-    private const int MAX_WINDOW_TITLE_LENGTH = 256;
-    #endregion
 
     public IEnumerator Start()
     {

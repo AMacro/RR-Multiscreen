@@ -2,10 +2,10 @@
 using Multiscreen.Util;
 using UI.Common;
 using UI.Windows;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine;
 using Logger = Multiscreen.Util.Logger;
+using Multiscreen.Displays;
 
 namespace Multiscreen.Patches.Misc;
 
@@ -22,7 +22,7 @@ public class WindowPatch
         if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
         {
             int currentDisplay = __instance.GetDisplayForWindow();
-            int nextDisplay = (currentDisplay + 1) % DisplayUtils.DisplayCount;
+            int nextDisplay = (currentDisplay + 1) % GameDisplayManager.DisplayCount;
 
             __instance.SetDisplay(nextDisplay);
         }

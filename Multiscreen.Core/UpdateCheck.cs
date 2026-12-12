@@ -82,8 +82,15 @@ internal class UpdateCheck : MonoBehaviour
 
         Logger.Log($"Multiscreen Current Version: {version}, Latest Version: {maxReleaseVer}");
 
-        if (maxReleaseVer > version)
+        bool shouldShowUpdate = (Multiscreen.settings.LastUpdatePrompt == null || Version.TryParse(Multiscreen.settings.LastUpdatePrompt.ToString(), out Version lastPromptVersion) && lastPromptVersion >= maxReleaseVer);
+
+        if (maxReleaseVer > version && shouldShowUpdate)
+        {
+            Multiscreen.settings.LastUpdatePrompt = maxReleaseVer;
+            Multiscreen.settings.Save();
+
             ShowUpdate(version, maxReleaseVer, homeUri);
+        }
 
         Destroy(this.gameObject);
     }

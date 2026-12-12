@@ -7,8 +7,8 @@ public class DisplaySettings : ICloneable<DisplaySettings>
         Disabled,
         Main,
         ExtraWindows,
-        Map,
-        CTC
+        /*Map,
+        CTC*/
     }
 
     private string bgColour = "#000000";

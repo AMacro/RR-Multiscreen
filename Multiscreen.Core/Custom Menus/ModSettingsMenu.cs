@@ -1,10 +1,8 @@
-﻿using Analytics;
-using Helpers;
-using Multiscreen.Patches.Menus;
+﻿using Multiscreen.Patches.Menus;
 using Multiscreen.Patches.Windows;
+using Multiscreen.Displays;
 using Multiscreen.Settings;
 using Multiscreen.Util;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -55,7 +53,6 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
     private readonly List<WindowSettings> pendingWindowSettings = [];
 
     // UI
-    private UIPanelBuilder buttonsBuilder;
     private static readonly UIState<string> SelectedTab = new("disp");
 
     private HashSet<int> originalActiveDisplays;
@@ -107,10 +104,11 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         var windowTypeNames = GenericWindowInstanceHelper.GetWindowTypesToPatch()
                         .Select(t => t.Name.Split('.').Last().Replace("Window", "").Replace("Panel", "").SplitCamelCase())
                         .OrderBy(t => t)
-                        .ToList();
+        //var windowTypeNames = GenericWindowInstanceHelper.GetWindowTypesToPatch()
+        //                .ToList();
 
         Logger.LogDebug($"InitializeUIComponents add range windowNames");
-        windowNames.AddRange(windowTypeNames);
+        //windowNames.AddRange(windowTypeNames);
 
         Logger.LogDebug($"Window names: {string.Join(", ", windowNames)}");
     }
@@ -156,14 +154,14 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
     private void BuildDisplayPanel(UIPanelBuilder builder)
     {
         // Build physical monitor layout
-        var monitors = DisplayUtils.GetMonitorLayout();
+        var monitors = MonitorManager.GetMonitors();
         BuildScreenLayout(builder, monitors);
 
         // Get or create settings for current display
         EnsureDisplaySettingsExist();
         var currentSettings = pendingDisplaySettings[selectedDisplay];
         Logger.Log($"BuildDisplayPanel() selectedDisplay: {selectedDisplay}, name: {currentSettings.Name}");
-        var dispInfo = DisplayUtils.GetDisplayInfoFromIndex(selectedDisplay);
+        var dispInfo = GameDisplayManager.GetByUnityDisplay(selectedDisplay);
 
         // Build display selection dropdown
         BuildDisplaySelector(builder);
@@ -185,7 +183,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
     }
 
     #region Screen Layout Graphic
-    private void BuildScreenLayout(UIPanelBuilder builder, List<MonitorInfo> monitors)
+    private void BuildScreenLayout(UIPanelBuilder builder, IReadOnlyList<MonitorInfo> monitors)
     {
         // Create a container for the layout
         var container = builder.CreateRectView("ScreenLayout", SCREEN_LAYOUT_WIDTH, SCREEN_LAYOUT_HEIGHT);
@@ -225,7 +223,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         return buttonContainer;
     }
 
-    private void RenderMonitorButtons(RectTransform buttonContainer, List<MonitorInfo> monitors, UIPanelBuilder builder)
+    private void RenderMonitorButtons(RectTransform buttonContainer, IReadOnlyList<MonitorInfo> monitors, UIPanelBuilder builder)
     {
         // Calculate layout parameters
         int maxX = monitors.Max(m => m.NormalisedBounds.Right);
@@ -241,13 +239,15 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
 
         // Create a button for each monitor
         foreach (var monitor in monitors)
-        {
-            CreateMonitorButton(buttonContainer, monitor, monitors, scale, builder);
-        }
+            CreateMonitorButton(buttonContainer, monitor, scale, builder);
     }
 
-    private void CreateMonitorButton(RectTransform buttonContainer, MonitorInfo monitor, List<MonitorInfo> monitors, float scale, UIPanelBuilder builder)
+    private void CreateMonitorButton(RectTransform buttonContainer, MonitorInfo monitor, float scale, UIPanelBuilder builder)
     {
+        int index = UnityDisplayMapper.GetUnityIndexForMonitor(monitor);
+        if (index < 0)
+            return;
+
         float w = (monitor.NormalisedBounds.Right - monitor.NormalisedBounds.Left) * scale;
         float h = (monitor.NormalisedBounds.Bottom - monitor.NormalisedBounds.Top) * scale;
         float x = monitor.NormalisedBounds.Left * scale;
@@ -263,7 +263,6 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         rectTransform.sizeDelta = new Vector2(w, h);
         rectTransform.anchoredPosition = new Vector2(x, -y);
 
-        var index = monitors.IndexOf(monitor);
         var name = displays[index].name;
 
         UIPanel.Create(rectTransform, UIBuilderAssets.Shared, layoutBuilder =>
@@ -273,7 +272,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
                 index == selectedDisplay,
                 () =>
                 {
-                    selectedDisplay = monitors.IndexOf(monitor);
+                    selectedDisplay = index;
                     builder.Rebuild();
                 }).Width(w).Height(h);
         });
@@ -321,7 +320,6 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
                     {
                         UpdateDisplayMode(selectedDisplay, (DisplayModes)i);
                         builder.Rebuild();
-                        buttonsBuilder.Rebuild();
                     }
                 }
             );
@@ -362,7 +360,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         builder.AddExpandingVerticalSpacer();
     }
 
-    private void BuildScaleSlider(UIPanelBuilder builder, DisplaySettings currentSettings, ActiveDisplayInfo dispInfo)
+    private void BuildScaleSlider(UIPanelBuilder builder, DisplaySettings currentSettings, GameDisplayInfo dispInfo)
     {
         builder.AddField("UI Scale",
             builder.AddSlider(() => currentSettings.Scale,
@@ -371,15 +369,15 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
                 {
                     currentSettings.Scale = f;
                     if (dispInfo?.DockContainer != null)
-                        WindowUtils.UpdateScale(selectedDisplay, f);
+                        WindowUtils.UpdateScale(dispInfo, f);
                 },
-                0.2f,
-                2f,
+                GameDisplayManager.MIN_CANVAS_SCALE,
+                GameDisplayManager.MAX_CANVAS_SCALE,
                 false)
             );
     }
 
-    private void BuildBackgroundSettings(UIPanelBuilder builder, DisplaySettings currentSettings, ActiveDisplayInfo dispInfo)
+    private void BuildBackgroundSettings(UIPanelBuilder builder, DisplaySettings currentSettings, GameDisplayInfo dispInfo)
     {
         builder.AddExpandingVerticalSpacer();
 
@@ -394,7 +392,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
                     isOn =>
                     {
                         currentSettings.SolidBg = isOn;
-                        var background = DisplayUtils.GetDisplayInfoFromIndex(selectedDisplay)?.Background;
+                        var background = dispInfo?.Background;
                         if (background != null)
                             background.enabled = isOn;
                     },
@@ -429,10 +427,10 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
 
     private void BuildFocusManagementSection(UIPanelBuilder builder)
     {
-        builder.AddField("Focus Management", builder.AddToggle(() => DisplayUtils.FocusManagerActive, delegate (bool en)
+        builder.AddField("Focus Management", builder.AddToggle(() => DisplayFocusManager.IsEnabled, delegate (bool en)
         {
             newFocusManager = en;
-            DisplayUtils.EnableDisplayFocusManager(en);
+            DisplayFocusManager.Instance.enabled = en;
         }));
 
         builder.AddLabel("Focus management ensures each display is focused when the mouse is over it.");
@@ -443,133 +441,133 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
     #region Windows Panel
     private void BuildWindowsPanel(UIPanelBuilder builder)
     {
-        builder.VScrollView((builder) =>
-        {
-            foreach (var windowName in windowNames)
-            {
-                var winSettings = GetWindowSettings(windowName);
+        //builder.VScrollView((builder) =>
+        //{
+        //    foreach (var windowName in windowNames)
+        //    {
+        //        var winSettings = GetWindowSettings(windowName);
 
-                builder.AddSection(windowName);
+        //        builder.AddSection(windowName);
 
-                // Get display options
-                var allowedDisplays = GetDisplaysAllowingWindows();
+        //        // Get display options
+        //        var allowedDisplays = GetDisplaysAllowingWindows();
 
-                // Get current display index for this window
-                int currentDisplayIndex = GetDisplayIndexForDeviceId(winSettings.DeviceId);
+        //        // Get current display index for this window
+        //        int currentDisplayIndex = GetDisplayIndexForDeviceId(winSettings.DeviceId);
 
-                var dropdownRect = builder.AddDropdownIntPicker
-                    (
-                        displayValues,
-                        currentDisplayIndex,
-                        (int i) =>
-                        {
-                            pendingDisplaySettings.TryGetValue(i, out var settings);
+        //        var dropdownRect = builder.AddDropdownIntPicker
+        //            (
+        //                displayValues,
+        //                currentDisplayIndex,
+        //                (int i) =>
+        //                {
+        //                    pendingDisplaySettings.TryGetValue(i, out var settings);
 
-                            string mode;
-                            if (!settings.AllowWindows)
-                                mode = "No Windows";
-                            else
-                                mode = settings.Mode.ToString().SplitCamelCase();
+        //                    string mode;
+        //                    if (!settings.AllowWindows)
+        //                        mode = "No Windows";
+        //                    else
+        //                        mode = settings.Mode.ToString().SplitCamelCase();
 
-                            return $"Display: {i} ({displays[i].name}) ({mode})";
-                        },
-                        true,
-                        (int i) =>
-                        {
-                            // Only allow selecting if display isn't disabled
-                            pendingDisplaySettings.TryGetValue(i, out var displaySetting);
-                            bool isDisabled = displaySetting?.Mode == DisplayModes.Disabled && i != 0;
+        //                    return $"Display: {i} ({displays[i].name}) ({mode})";
+        //                },
+        //                true,
+        //                (int i) =>
+        //                {
+        //                    // Only allow selecting if display isn't disabled
+        //                    pendingDisplaySettings.TryGetValue(i, out var displaySetting);
+        //                    bool isDisabled = displaySetting?.Mode == DisplayModes.Disabled && i != 0;
 
-                            if (!isDisabled)
-                            {
-                                UpdateWindowDisplay(windowName, i);
-                            }
-                        }
-                    );
+        //                    if (!isDisabled)
+        //                    {
+        //                        UpdateWindowDisplay(windowName, i);
+        //                    }
+        //                }
+        //            );
 
-                builder.AddField("Default Display", dropdownRect);
-                var dropdown = dropdownRect.GetComponent<TMP_Dropdown>();
+        //        builder.AddField("Default Display", dropdownRect);
+        //        var dropdown = dropdownRect.GetComponent<TMP_Dropdown>();
 
-                if (dropdown != null)
-                {
-                    // Apply visual indication for disabled options
-                    for (int i = 0; i < dropdown.options.Count; i++)
-                    {
-                        // If this mode isn't available for this display, mark it as disabled
-                        if (!allowedDisplays.Contains(i))
-                        {
-                            var option = dropdown.options[i];
-                            option.text = $"<color=#888888>{option.text}</color>";
-                            dropdown.options[i] = option;
-                        }
-                    }
+        //        if (dropdown != null)
+        //        {
+        //            // Apply visual indication for disabled options
+        //            for (int i = 0; i < dropdown.options.Count; i++)
+        //            {
+        //                // If this mode isn't available for this display, mark it as disabled
+        //                if (!allowedDisplays.Contains(i))
+        //                {
+        //                    var option = dropdown.options[i];
+        //                    option.text = $"<color=#888888>{option.text}</color>";
+        //                    dropdown.options[i] = option;
+        //                }
+        //            }
 
-                    // Force refresh the dropdown
-                    dropdown.RefreshShownValue();
+        //            // Force refresh the dropdown
+        //            dropdown.RefreshShownValue();
 
-                    // Add a custom handler to prevent selecting disabled options
-                    dropdown.onValueChanged.AddListener(value =>
-                    {
-                        if (!allowedDisplays.Contains(value))
-                        {
-                            // Reset to current value if user tries to select a disabled option
-                            dropdown.value = currentDisplayIndex;
-                            dropdown.RefreshShownValue();
-                        }
-                    });
-                }
+        //            // Add a custom handler to prevent selecting disabled options
+        //            dropdown.onValueChanged.AddListener(value =>
+        //            {
+        //                if (!allowedDisplays.Contains(value))
+        //                {
+        //                    // Reset to current value if user tries to select a disabled option
+        //                    dropdown.value = currentDisplayIndex;
+        //                    dropdown.RefreshShownValue();
+        //                }
+        //            });
+        //        }
 
-                builder.AddField(
-                    "Position Mode",
-                    builder.AddDropdownIntPicker
-                    (
-                            windowPositionValues,
-                            (int)winSettings.PositionMode,
-                            (int i) => (i >= 0) ? windowPositions[i] : windowPositions[0],
-                            true,
-                            (int i) =>
-                            {
-                                UpdateWindowPositionMode(windowName, (WindowSettings.Positions)i);
-                            }
-                    )
-                );
+        //        builder.AddField(
+        //            "Position Mode",
+        //            builder.AddDropdownIntPicker
+        //            (
+        //                    windowPositionValues,
+        //                    (int)winSettings.PositionMode,
+        //                    (int i) => (i >= 0) ? windowPositions[i] : windowPositions[0],
+        //                    true,
+        //                    (int i) =>
+        //                    {
+        //                        UpdateWindowPositionMode(windowName, (WindowSettings.Positions)i);
+        //                    }
+        //            )
+        //        );
 
-                if (winSettings.PositionMode == WindowSettings.Positions.Custom)
-                {
-                    builder.AddField
-                    (
-                        "Custom Position",
-                        builder.HStack(delegate (UIPanelBuilder builder)
-                        {
-                            builder.AddInputFieldValidated
-                            (
-                                winSettings.Position.x.ToString(),
-                                (xString) =>
-                                {
-                                },
-                                "[0-9]?",
-                                null,
-                                4
-                            );
+        //        if (winSettings.PositionMode == WindowSettings.Positions.Custom)
+        //        {
+        //            builder.AddField
+        //            (
+        //                "Custom Position",
+        //                builder.HStack(delegate (UIPanelBuilder builder)
+        //                {
+        //                    builder.AddInputFieldValidated
+        //                    (
+        //                        winSettings.Position.x.ToString(),
+        //                        (xString) =>
+        //                        {
+        //                        },
+        //                        "[0-9]?",
+        //                        null,
+        //                        4
+        //                    );
 
-                            builder.AddInputFieldValidated
-                            (
-                                winSettings.Position.y.ToString(),
-                                (xString) =>
-                                {
-                                },
-                                "[0-9]?",
-                                null,
-                                4
-                            );
-                        })
-                    );
-                }
-            }
-            builder.AddExpandingVerticalSpacer();
-        });
+        //                    builder.AddInputFieldValidated
+        //                    (
+        //                        winSettings.Position.y.ToString(),
+        //                        (xString) =>
+        //                        {
+        //                        },
+        //                        "[0-9]?",
+        //                        null,
+        //                        4
+        //                    );
+        //                })
+        //            );
+        //        }
+        //    }
+        //    builder.AddExpandingVerticalSpacer();
+        //});
 
-        builder.Spacer().Height(4f);
+        //builder.Spacer().Height(4f);
     }
     #endregion
 
@@ -595,40 +593,6 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
     }
     #endregion
 
-    //private void BuildButtonSection(UIPanelBuilder builder)
-    //{
-    //    builder.HStack(delegate (UIPanelBuilder builder)
-    //    {
-    //        buttonsBuilder = builder;
-
-    //        builder.AddButton("Back", delegate
-    //        {
-    //            RestoreOriginalSettings();
-    //            MenuManagerPatch._MMinstance.navigationController.Pop();
-    //        });
-
-    //        builder.Spacer().FlexibleWidth(1f);
-
-    //        bool settingsValid = ValidateSettings(out string errorMessage);
-
-    //        Logger.Log($"Test Validation: {settingsValid}, {errorMessage}");
-
-    //        if (!settingsValid)
-    //        {
-    //            builder.AddLabel($"<alpha=#66><i>{errorMessage}</i>");
-
-    //            builder.Spacer().FlexibleWidth(1f);
-    //        }
-
-    //        builder.AddButton("Apply", delegate
-    //        {
-    //            SaveSettings();
-    //            HandleDisplayChanges();
-    //            MenuManagerPatch._MMinstance.navigationController.Pop();
-    //        }).Disable(!settingsValid);
-    //    });
-    //}
-
     public override void PerformBackAction()
     {
         RestoreOriginalSettings();
@@ -637,6 +601,12 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
 
     public override void PerformForwardAction()
     {
+        if (!ValidateSettings(out string errorMessage))
+        {
+            Logger.Log($"Settings not applied: {errorMessage}");
+            ModalAlertController.PresentOkay("Multiscreen", errorMessage, null);
+            return;
+        }
         SaveSettings();
         HandleDisplayChanges();
 
@@ -653,9 +623,13 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         // Get current display index
         int currentGameDisplay = displays.FindIndex(d => d.Equals(Screen.mainWindowDisplayInfo));
         Logger.Log($"Current game display index: {currentGameDisplay}");
+
+        GameDisplayManager.SyncMainDisplayScale();
+
         for (int i = 0; i < displays.Count; i++)
         {
-            var settings = DisplayUtils.GetDisplaySettings(i, true) ??
+            var deviceId = UnityDisplayMapper.GetWindowsMonitorForUnityDisplay(i)?.DeviceID;
+            var settings = GameDisplayManager.GetDisplaySettings(deviceId, true) ??
                 new DisplaySettings
                 {
                     Mode = DisplayModes.Disabled
@@ -668,7 +642,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
 
         originalActiveDisplays = new(pendingDisplaySettings.Where(x => x.Value.Mode != DisplayModes.Disabled).Select(x => x.Key));
         originalMainDisplay = pendingDisplaySettings.First(x => x.Value.Mode == DisplayModes.Main).Key;
-        originalFocusManager = DisplayUtils.FocusManagerActive;
+        originalFocusManager = DisplayFocusManager.IsEnabled;
         newFocusManager = originalFocusManager;
 
         //get current window settings
@@ -700,7 +674,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         if (!pendingDisplaySettings.TryGetValue(selectedDisplay, out DisplaySettings _))
         {
             var displayInfo = displays[selectedDisplay];
-            var monitor = DisplayUtils.GetWindowsMonitorForUnityDisplay(selectedDisplay);
+            var monitor = UnityDisplayMapper.GetWindowsMonitorForUnityDisplay(selectedDisplay);
 
             var newSettings = new DisplaySettings();
 
@@ -723,7 +697,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
             string.IsNullOrEmpty(pendingDisplaySettings[displayIndex].DeviceId))
         {
             var displayInfo = displays[displayIndex];
-            var monitor = DisplayUtils.GetWindowsMonitorForUnityDisplay(displayIndex);
+            var monitor = UnityDisplayMapper.GetWindowsMonitorForUnityDisplay(displayIndex);
 
             if (monitor != null)
             {
@@ -736,33 +710,28 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
 
     private void RestoreOriginalSettings()
     {
-        DisplayUtils.EnableDisplayFocusManager(originalFocusManager);
+        DisplayFocusManager.Instance.enabled = originalFocusManager;
 
         // Restore preview changes
         for (int i = 0; i < displays.Count; i++)
         {
-            var originalSettings = DisplayUtils.GetDisplaySettings(i, true);
-            // Skip if no settings found
-            if (originalSettings == null)
+            var dispInfo = GameDisplayManager.GetByUnityDisplay(i);
+            if (dispInfo?.Settings == null)
                 continue;
 
-            var dispInfo = DisplayUtils.GetDisplayInfoFromIndex(i);
-            // Skip if display info not found
-            if (dispInfo == null)
-                continue;
+            var originalSettings = dispInfo.Settings;
 
             // Restore background settings
             if (dispInfo.Background != null)
             {
                 dispInfo.Background.enabled = originalSettings.SolidBg;
-
                 if (ColorUtility.TryParseHtmlString(originalSettings.BgColour, out Color col))
                     dispInfo.Background.color = col;
             }
 
             // Restore scale
             if (dispInfo.DockContainer != null)
-                WindowUtils.UpdateScale(i, originalSettings.Scale);
+                WindowUtils.UpdateScale(dispInfo, originalSettings.Scale);
         }
     }
 
@@ -770,7 +739,7 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
     {
         // Save focus manager setting
         if (originalFocusManager != newFocusManager)
-            Multiscreen.settings.FocusManager = DisplayUtils.FocusManagerActive;
+            Multiscreen.settings.FocusManager = DisplayFocusManager.IsEnabled;
 
         // Save displays settings
         Multiscreen.settings.Displays = pendingDisplaySettings.Values.ToList();
@@ -819,43 +788,32 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
         // Activate any new displays or update existing ones
         foreach (var entry in pendingDisplaySettings.Where(x => x.Value.Mode != DisplayModes.Disabled))
         {
-            int displayIndex = entry.Key;
+            int unityIndex = entry.Key;
             var settings = entry.Value;
 
             // Skip main display
-            if (displayIndex == 0)
+            if (settings.Mode == DisplayModes.Main)
                 continue;
 
-            // Is this a new active display?
-            bool isNewDisplay = !originalActiveDisplays.Contains(displayIndex);
+            var display = GameDisplayManager.GetByUnityDisplay(unityIndex);
 
-            if (isNewDisplay)
+            if (display == null)
             {
-                Logger.Log($"Activating new display {displayIndex} with mode {settings.Mode}");
-                DisplayUtils.ActivateDisplay(displayIndex, settings);
+                Logger.Log($"Activating new display {unityIndex} with mode {settings.Mode}");
+                GameDisplayManager.ActivateDisplay(unityIndex, settings);
+                continue;
             }
-            else
+
+            display.Settings = settings;
+
+            if (display.Background != null)
             {
-                // Update existing display settings
-                var displayInfo = DisplayUtils.GetDisplayInfoFromIndex(displayIndex);
-                if (displayInfo != null)
-                {
-                    // Update background settings
-                    if (displayInfo.Background != null)
-                    {
-                        displayInfo.Background.enabled = settings.SolidBg;
-
-                        if (ColorUtility.TryParseHtmlString(settings.BgColour, out Color col))
-                            displayInfo.Background.color = col;
-                    }
-
-                    // Update scale
-                    if (displayInfo.DockContainer != null)
-                    {
-                        WindowUtils.UpdateScale(displayIndex, settings.Scale);
-                    }
-                }
+                display.Background.enabled = settings.SolidBg;
+                if (ColorUtility.TryParseHtmlString(settings.BgColour, out Color col))
+                    display.Background.color = col;
             }
+
+            WindowUtils.UpdateScale(display, settings.Scale);
         }
     }
 
@@ -888,12 +846,12 @@ public class ModSettingsMenu : BuilderMenuBase<ModSettingsMenu>
 
         if (mainDisplayCount == 0)
         {
-            errorMessage = "No 'Main Game' display set";
+            errorMessage = "At least one display must be set to 'Main'";
             return false;
         }
         else if (mainDisplayCount > 1)
         {
-            errorMessage = "Only one display can be 'Main Game'";
+            errorMessage = "Only one display can be 'Main'";
             return false;
         }
 

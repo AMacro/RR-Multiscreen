@@ -1,4 +1,5 @@
-﻿using Multiscreen.Settings;
+﻿using Multiscreen.Displays;
+using Multiscreen.Settings;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,7 +8,6 @@ using TMPro;
 using UI.Builder;
 using UI.Windows;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Multiscreen.Util;
 public static class WindowUtils
@@ -31,7 +31,7 @@ public static class WindowUtils
             return;
         }
 
-        if (!DisplayUtils.Initialised)
+        if (!GameDisplayManager.Initialised)
         {
 
             Logger.LogDebug($"SetDisplay: Displays not initialized yet, queueing {window?.name} for display {displayIndex}");
@@ -45,7 +45,7 @@ public static class WindowUtils
         Logger.LogDebug($"SetDisplay({targetWindow?.name}, {displayIndex})\r\n\tCurrent Transform: {targetWindow?.transform?.name}\r\n\tCurrent Transform Parent: {targetWindow?.transform?.parent?.name}");
 
         // Get display container from DisplayUtils
-        var displayContainer = DisplayUtils.GetDisplayContainerFromIndex(displayIndex);
+        var displayContainer = GameDisplayManager.GetDisplayContainerFromIndex(displayIndex);
         if (displayContainer == null)
         {
             Logger.Log($"SetDisplay({targetWindow?.name}, {displayIndex}) Unable to find display container");
@@ -63,16 +63,16 @@ public static class WindowUtils
         }
     }
 
-    public static void UpdateScale(int display, float scale)
+    public static void UpdateScale(GameDisplayInfo display, float scale)
     {
-        if (display == 0)
+        if (display == null || display.IsMainDisplay || display.DockContainer == null)
             return;
 
         CleanupDestroyedWindows();
 
-        DisplayUtils.GetDisplayContainerFromIndex(display).GetComponent<CanvasScaler>().scaleFactor = scale;
+        if (display.CanvasScaler != null)
+            display.CanvasScaler.scaleFactor = scale;
     }
-
 
     public static int GetDisplayForWindow(this Window window)
     {
@@ -85,7 +85,7 @@ public static class WindowUtils
 
         // Get parent container
         var container = window?.transform?.parent?.gameObject;
-        display = DisplayUtils.GetDisplayIndexForContainer(container);
+        display = GameDisplayManager.GetDisplayIndexForContainer(container);
 
         return display;
     }
@@ -121,7 +121,7 @@ public static class WindowUtils
             return null;
 
         //no point if there's only one display
-        if (DisplayUtils.DisplayCount < 2)
+        if (GameDisplayManager.DisplayCount < 2)
             return null;
 
         //find the title bar
@@ -148,7 +148,7 @@ public static class WindowUtils
 
             // Get display names/numbers from active displays
             List<string> displayOptions = [];
-            for (int i = 0; i < DisplayUtils.DisplayCount; i++)
+            for (int i = 0; i < GameDisplayManager.DisplayCount; i++)
                 displayOptions.Add(i.ToString());
 
             dropdown = builder.AddDropdown(displayOptions, currentDisp, delegate (int index)
@@ -187,12 +187,12 @@ public static class WindowUtils
         }
     }
 
-    public static IEnumerable<(Window window, int display)> GetWindowsOnDisplay(int displayIndex)
+    public static IEnumerable<(Window window, int display)> GetWindowsOnDisplay(int gameDisplayIndex)
     {
         CleanupDestroyedWindows();
 
         return WindowDisplayMap
-            .Where(kvp => kvp.Value == displayIndex)
+            .Where(kvp => kvp.Value == gameDisplayIndex)
             .Select(kvp => (kvp.Key, kvp.Value));
     }
 
@@ -264,7 +264,7 @@ public static class WindowUtils
         yield return new WaitUntil(
             () =>
             {
-                return DisplayUtils.Initialised
+                return GameDisplayManager.Initialised
                     && window != null
                     && window?.gameObject != null
                     && window?.RectTransform != null
@@ -274,27 +274,34 @@ public static class WindowUtils
 
         Logger.LogDebug($"{windowType}.Postfix() Loaded");
 
-        if (!DisplayUtils.Initialised || window == null || window?.RectTransform == null || window?.gameObject == null)
+        if (!GameDisplayManager.Initialised || window == null || window?.RectTransform == null || window?.gameObject == null)
         {
-            Logger.LogDebug($"{windowType}.Postfix()  Waiting for load: DisplayUtils.Initialised: {DisplayUtils.Initialised}, window: {window != null}, RectTransform: {window?.RectTransform != null}, gameObject: {window?.gameObject != null}");
+            Logger.LogDebug($"{windowType}.Postfix()  Waiting for load: DisplayUtils.Initialised: {GameDisplayManager.Initialised}, window: {window != null}, RectTransform: {window?.RectTransform != null}, gameObject: {window?.gameObject != null}");
             yield break;
         }
 
         Logger.LogDebug($"{windowType}.Postfix() Settings: DeviceId: {windowSettings.DeviceId}, Position: {windowSettings.Position}, Size: {windowSettings.Size}, Position Mode: {windowSettings.PositionMode}, Size Mode: {windowSettings.SizeMode}");
 
         // Check if display nominated is active and return index
-        if (!DisplayUtils.GetActiveDisplayFromDeviceId(windowSettings.DeviceId, out int displayIndex) || displayIndex < 0)
-            displayIndex = 0;
+        var display = GameDisplayManager.GetByDeviceId(windowSettings.DeviceId) ?? GameDisplayManager.GetMain();
 
         // Get scaling factor and screen size
-        var scale = DisplayUtils.GetDisplaySettings(displayIndex).Scale;
-        var screenSize = DisplayUtils.GetWindowsMonitorForUnityDisplay(displayIndex).Bounds;
+        var monitor = display == null ? null : UnityDisplayMapper.GetWindowsMonitorForUnityDisplay(display.UnityDisplayIndex);
 
-        Logger.LogDebug($"{windowType}.Postfix() Index: {displayIndex}, scale: {scale}, screenSize: {screenSize.Width}x{screenSize.Height}");
+        if (display == null || monitor == null)
+        {
+            Logger.Log($"{windowType}.Postfix() No display found for DeviceId '{windowSettings.DeviceId}'");
+            yield break;
+        }
+
+        GameDisplayManager.SyncMainDisplayScale();
+
+        var screenSize = monitor.Bounds;
+        var scale = display.Settings.Scale;
 
         // Move window to correct display
-        if (displayIndex > 0)
-            window.SetDisplay(displayIndex);
+        if (!display.IsMainDisplay)
+            window.SetDisplay(GameDisplayManager.GetGameDisplayIndex(display));
 
         Logger.LogDebug($"{windowType}.Postfix() IsResizable: {window._resizable}");
 

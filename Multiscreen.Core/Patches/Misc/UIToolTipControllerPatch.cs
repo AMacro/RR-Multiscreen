@@ -1,15 +1,11 @@
 ﻿using Game.Settings;
 using HarmonyLib;
-using Multiscreen.Util;
-using System;
+using Multiscreen.Displays;
 using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
-using UI;
 using UI.Tooltips;
 using UnityEngine;
-using UnityEngine.UI;
 using Logger = Multiscreen.Util.Logger;
 
 namespace Multiscreen.Patches.Misc;
@@ -58,11 +54,19 @@ public static class UIToolTipControllerPatch
         if (UITooltipController.Shared == null || UITooltipController.Shared.canvas == null)
             return rel;
 
-        var settings = DisplayUtils.GetDisplaySettings(displayIndex);
+        // TODO: Does this need to look at the game display? The displayIndex is coming from the mouse position
+        var display = GameDisplayManager.GetByUnityDisplay(displayIndex);
+        float scale = 1f;
+        
+        if (display != null)
+            if (display.IsMainDisplay)
+                scale = CanvasSettingsApplicator.EffectiveCanvasScale;
+            else if (display.Settings != null)
+                scale = display.Settings.Scale;
 
         //Logger.LogDebug(() => $"SetScreenForTooltip() Setting targetDisplay to {displayIndex}");
         UITooltipController.Shared.canvas.targetDisplay = displayIndex;
-        UITooltipController.Shared.canvas.scaleFactor = displayIndex == 0 ? CanvasSettingsApplicator.EffectiveCanvasScale : settings.Scale;
+        UITooltipController.Shared.canvas.scaleFactor = scale;
 
         return rel;
     }

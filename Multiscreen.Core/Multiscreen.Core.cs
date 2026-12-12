@@ -1,7 +1,7 @@
 using HarmonyLib;
+using Multiscreen.Displays;
 using Multiscreen.Patches.Misc;
 using Multiscreen.Settings;
-using Multiscreen.Util;
 using Railroader.Modding;
 using System;
 using System.Collections.Generic;
@@ -43,8 +43,9 @@ public sealed class Multiscreen : IModEntryPoint
             Logger.Log($"Game Version: {Application.version}");
 
 
-            DisplayUtils.LogSystemDisplayConfiguration();
-            DisplayUtils.LogUnityDisplayInfo();
+            DisplayDiagnostics.LogSystemDisplayConfiguration();
+            DisplayDiagnostics.LogUnityDisplayInfo();
+            DisplayDiagnostics.LogUnityDisplayInfo2();
 
             var coroutineObj = new GameObject("Multiscreen CoroutineRunner");
             GameObject.DontDestroyOnLoad(coroutineObj);
@@ -71,17 +72,20 @@ public sealed class Multiscreen : IModEntryPoint
                 WindowManagerGetWindow_Patch.PatchIfRequiered(args.LoadedAssembly);
             };
 
+            GameDisplayManager.InitialiseDisplays(settings);
+            DisplayFocusManager.Instance.enabled = settings.FocusManager;
+            
+            GameObject updateChecker = new("UpdateChecker");
+            GameObject.DontDestroyOnLoad(updateChecker);
+            updateChecker.AddComponent<UpdateCheck>();
+
+            hasLoaded = true;
+
             if (Display.displays.Length <= 1)
             {
                 Logger.Log("Less than 2 displays detected, nothing to do...");
                 return;
             }
-
-
-            DisplayUtils.InitialiseDisplays(settings);
-
-            if (settings.FocusManager)
-                DisplayUtils.EnableDisplayFocusManager();
 
             string message = "";
             bool showMessage = false;

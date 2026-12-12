@@ -15,7 +15,7 @@ public class ModSettings
 
     public int Version = 2;
     public int LastRun = -1;
-    public bool UpdatePrompted = false;
+    public Version LastUpdatePrompt;
 
     //V1.x Settings
     public bool FocusManager = true;

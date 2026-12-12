@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Multiscreen.Settings;
 
@@ -45,6 +40,7 @@ public class WindowSettings : ICloneable<WindowSettings>
             WindowName = WindowName,
             DeviceId = DeviceId,
             PositionMode = PositionMode,
+            SizeMode = SizeMode,
             Position = Position,
             Size = Size,
             Shown = Shown,
