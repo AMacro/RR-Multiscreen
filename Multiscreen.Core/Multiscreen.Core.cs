@@ -10,7 +10,7 @@ using Logger = Multiscreen.Util.Logger;
 
 namespace Multiscreen;
 
-public sealed class Multiscreen : IModEntryPoint
+public sealed class Multiscreen : IModEntryPoint, IWorldLifecycle
 {
     public static IModContext ModContext;
     public static Settings settings;
@@ -128,7 +128,7 @@ public sealed class Multiscreen : IModEntryPoint
             GameObject.DontDestroyOnLoad(updateChecker);
             updateChecker.AddComponent<UpdateCheck>();
 
-            hasLoaded= true;
+            hasLoaded = true;
         }
         catch (Exception ex)
         {
@@ -142,6 +142,16 @@ public sealed class Multiscreen : IModEntryPoint
 
     public void OnModUnload()
     {
+    }
+
+    public void OnWorldLoad()
+    {
+        WindowUtils.UpdateScale(settings.secondDisplayScale);
+    }
+
+    public void OnWorldUnload()
+    {
+        WindowUtils.UpdateScale(1f);
     }
 
     public static void Activate()
@@ -193,7 +203,6 @@ public sealed class Multiscreen : IModEntryPoint
 
         myCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
         myCanvas.sortingOrder = 1;
-        myCanvas.worldCamera = myCamera;
         myCanvas.targetDisplay = targetDisplay;
 
         background = myGO.AddComponent<RawImage>();
@@ -213,9 +222,8 @@ public sealed class Multiscreen : IModEntryPoint
         }
 
         var scaler = myGO.AddComponent<CanvasScaler>();
+        scaler.scaleFactor = 1;
         myGO.AddComponent<GraphicRaycaster>();
-
-        scaler.scaleFactor = settings.secondDisplayScale;
 
         myGO.SetActive(true);
 
