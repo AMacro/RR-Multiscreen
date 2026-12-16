@@ -222,6 +222,7 @@ public sealed class Multiscreen : IModEntryPoint, IWorldLifecycle
         }
 
         var scaler = myGO.AddComponent<CanvasScaler>();
+        scaler.referenceResolution = new Vector2(width2, height2);
         scaler.scaleFactor = 1;
         myGO.AddComponent<GraphicRaycaster>();
 

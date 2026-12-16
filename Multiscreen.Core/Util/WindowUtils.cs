@@ -35,7 +35,11 @@ public static class WindowUtils
         if (newParent != null)
         {
             Logger.LogDebug($"SetDisplay({targetWindow?.name}, {secondary}) New parent: {newParent.name}");
-            targetWindow.transform.SetParent(newParent.transform);
+            targetWindow.transform.SetParent(newParent.transform, false);
+            targetWindow.transform.localScale = Vector3.one;
+
+            Window win = targetWindow.GetComponentInChildren<Window>();
+            win?.ClampToParentBounds();
         }
     }
 
