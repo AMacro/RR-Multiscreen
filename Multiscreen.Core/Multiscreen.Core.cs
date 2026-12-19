@@ -146,11 +146,14 @@ public sealed class Multiscreen : IModEntryPoint, IWorldLifecycle
 
     public void OnWorldLoad()
     {
+        Logger.Log($"OnWorldLoad()");
         WindowUtils.UpdateScale(settings.secondDisplayScale);
     }
 
     public void OnWorldUnload()
     {
+        Logger.Log($"OnWorldUnload()");
+        WindowUtils.ReturnAllWindowsToMain();
         WindowUtils.UpdateScale(1f);
     }
 

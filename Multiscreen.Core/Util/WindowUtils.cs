@@ -1,10 +1,16 @@
-﻿using UI.Windows;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using UI.Windows;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace Multiscreen.Util;
 public static class WindowUtils
 {
+    // Window to Display Map
+    private static readonly Dictionary<Window, int> WindowDisplayMap = [];
+
     public static void SetDisplay(this Component targetWindow, bool secondary)
     {
         if (targetWindow == null)
@@ -40,6 +46,9 @@ public static class WindowUtils
 
             Window win = targetWindow.GetComponentInChildren<Window>();
             win?.ClampToParentBounds();
+
+            // Update window tracking
+            WindowDisplayMap[win] = secondary ? 1 : 0;
         }
     }
 
@@ -68,5 +77,45 @@ public static class WindowUtils
             return;
 
         undockParent.GetComponent<CanvasScaler>().scaleFactor = scale;
+    }
+
+    public static void ReturnAllWindowsToMain()
+    {
+        Logger.LogDebug("Moving all windows to main display");
+
+        var windowsToMove = GetAllWindows().ToList();  // Create a copy of the keys
+
+        // Use our existing window tracking
+        foreach (var window in windowsToMove)
+        {
+            try
+            {
+                window?.SetDisplay(false);
+            }
+            catch (Exception ex)
+            {
+                Logger.Log($"ReturnAllWindowsToMain() Error closing windows!:\r\n{ex.Message}");
+            }
+        }
+    }
+
+    public static IEnumerable<Window> GetAllWindows()
+    {
+        CleanupDestroyedWindows();
+
+        return WindowDisplayMap.Keys;
+    }
+
+    public static void CleanupDestroyedWindows()
+    {
+        // Clean up destroyed windows first
+        var keysToRemove = WindowDisplayMap.Keys
+            .Where(window => window == null || window.gameObject == null)
+            .ToList();
+
+        foreach (var key in keysToRemove)
+        {
+            WindowDisplayMap.Remove(key);
+        }
     }
 }
